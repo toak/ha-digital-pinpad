@@ -12,13 +12,14 @@ const ctx={HTMLElement,customElements:{get:()=>undefined,define:(name,cls)=>{Pan
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/digital_pinpad/panel.js"),"utf8"),ctx);
 (async()=>{
   const panel=new Panel();
-  const data={enabled:true,url:"https://door.example.test:8787",qr:"fake",max_days:30,
-    guests:[{id:"id",name:"<script>alert(1)</script>",expires:null,remaining:null,recoverable:true}],activity:[]};
+  const data={enabled:true,url:"https://door.example.test:8787",qr:"fake",max_days:30,default_opener:"lock.front",openers:[{id:"lock.front",name:"Front"},{id:"cover.garage",name:"Garage"}],
+    guests:[{id:"id",name:"<script>alert(1)</script>",expires:null,remaining:null,recoverable:true,opener:"lock.front",opener_configured:true}],activity:[]};
   const calls=[];
   panel._hass={user:{is_admin:true},callWS:async(msg)=>{calls.push(msg);
     if(msg.action==="get")return structuredClone(data);
     if(msg.action==="reveal")return {pin:"012345"};
-    if(msg.action==="create"){data.guests.push({id:"new",name:msg.name,expires:null,remaining:null,recoverable:true});return {pin:"654321"};}
+    if(msg.action==="create"){data.guests.push({id:"new",name:msg.name,expires:null,remaining:null,recoverable:true,opener:msg.opener,opener_configured:true});return {pin:"654321"};}
+    if(msg.action==="set_opener"){const g=data.guests.find(g=>g.id===msg.guest_id);g.opener=msg.opener;g.opener_configured=true;}
     if(msg.action==="set_enabled")data.enabled=msg.enabled;
     if(msg.action==="revoke")data.guests=data.guests.filter(g=>g.id!==msg.guest_id);
     if(msg.action==="revoke_all")data.guests=[];
@@ -32,9 +33,14 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   assert.ok(!html().includes("012345"));
   await panel._action("reveal","id"); assert.ok(html().includes("012345"));
   panel._action("hide"); assert.ok(!html().includes("012345"));
+  assert.ok(html().includes('value="lock.front" selected'));
+  await panel._changeOpener("id","cover.garage");
+  assert.equal(panel.data.guests[0].opener,"cover.garage");
+  assert.ok(html().includes('value="cover.garage" selected'));
+  assert.equal(calls.find(c=>c.action==="set_opener").confirm,true);
   await panel._action("toggle");assert.equal(panel.data.enabled,false);
-  await panel._mutate("create",{name:"Guest",days:7,uses:0,pin:"654321"},"Created");
-  assert.ok(html().includes("654321"));assert.equal(panel.data.guests.length,2);
+  await panel._mutate("create",{name:"Guest",days:7,uses:0,pin:"654321",opener:"cover.garage"},"Created");
+  assert.ok(html().includes("654321"));assert.equal(panel.data.guests.length,2); assert.equal(panel.data.guests[1].opener,"cover.garage");
   panel._action("hide");assert.ok(!html().includes("654321"));
   await panel._action("revoke","new");assert.equal(panel.data.guests.length,1);
   await panel._action("revoke-all");assert.equal(panel.data.guests.length,0);

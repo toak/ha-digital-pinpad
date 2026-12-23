@@ -13,13 +13,15 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS, PANEL_PATH
 from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin, valid_wifi_ssid
 from .runtime import prepare_files
+from .openers import configured_openers, InvalidOpenerError, GuestNotFoundError
 
-def entity_field(domains):
-    return selector.EntitySelector(selector.EntitySelectorConfig(domain=list(domains)))
+def entity_field(domains, *, multiple=False):
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=list(domains), multiple=multiple))
 
 def setup_schema():
     return vol.Schema({
         vol.Required("door"): entity_field(OPEN_DOMAINS),
+        vol.Optional("additional_openers", default=[]): entity_field(OPEN_DOMAINS, multiple=True),
         vol.Required("bell"): entity_field(BELL_DOMAINS),
         vol.Optional("bind", default="0.0.0.0"): str,
         vol.Optional("subnet", default=""): str,
@@ -37,7 +39,7 @@ def local_time(timestamp):
     return dt_util.as_local(datetime.fromtimestamp(timestamp, timezone.utc)).strftime("%d.%m.%Y %H:%M")
 
 class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     async def _detect_network(self):
         try:
@@ -49,10 +51,7 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         try:
             settings = parse_network(user_input.get("bind"), user_input["port"], user_input.get("subnet"),
                                      user_input["url"], user_input.get("additional_hosts"))
-            if (user_input["door"] == user_input["bell"] or
-                user_input["door"].split(".")[0] not in OPEN_DOMAINS or
-                user_input["bell"].split(".")[0] not in BELL_DOMAINS):
-                raise ValueError("Invalid target")
+            openers = configured_openers(user_input)
         except (TypeError, ValueError):
             return {"base": "invalid_settings"}
         wifi_ssid = user_input.get("wifi_ssid") or ""
@@ -68,6 +67,7 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         user_input["subnet"] = str(settings.network) if settings.network is not None else ""
         user_input["additional_hosts"] = user_input.get("additional_hosts") or ""
         user_input["wifi_ssid"] = wifi_ssid
+        user_input["additional_openers"] = list(openers[1:])
         return {}
 
     async def async_step_user(self, user_input=None):
@@ -115,7 +115,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if self.runtime is None:
             return self.async_abort(reason="not_running")
         return self.async_show_menu(step_id="init", menu_options=[
-            "manage", "add_guest", "view_guests", "revoke_guest", "revoke_all", "enable", "activity", "url"
+            "manage", "add_guest", "view_guests", "change_opener", "revoke_guest", "revoke_all", "enable", "activity", "url"
         ])
 
     async def async_step_manage(self, user_input=None):
@@ -131,7 +131,9 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             try:
                 self.pin = await self.runtime.create_guest(
-                    user_input["name"], user_input["days"], user_input["uses"], user_input.get("pin"))
+                    user_input["name"], user_input["days"], user_input["uses"], user_input.get("pin"), user_input.get("opener"))
+            except InvalidOpenerError:
+                errors["opener"] = "invalid_opener"
             except InvalidPinError:
                 errors["pin"] = "invalid_pin"
             except DuplicatePinError:
@@ -142,6 +144,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_show_pin()
         schema = vol.Schema({
                 vol.Required("name"): str,
+                vol.Required("opener", default=self.runtime.openers[0]): self._opener_selector(),
                 vol.Optional("pin", default=""): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Required("days", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_VALIDITY_DAYS)),
@@ -151,6 +154,38 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             # Retain form fields except PINs after validation errors.
             schema = self.add_suggested_values_to_schema(schema, {k: v for k, v in user_input.items() if k != "pin"})
         return self.async_show_form(step_id="add_guest", errors=errors, data_schema=schema)
+
+    def _opener_selector(self):
+        options = [{"value": item["id"], "label": item["name"]} for item in self.runtime.opener_choices()]
+        return selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN))
+
+    async def async_step_change_opener(self, user_input=None):
+        runtime = self.runtime
+        if runtime is None:
+            return self.async_abort(reason="not_running")
+        guests = [g for g in runtime.data["guests"] if eligible(g, time.time())]
+        if not guests:
+            return self.async_abort(reason="no_guests")
+        errors = {}
+        if user_input is not None:
+            if not user_input["confirm"]:
+                errors["confirm"] = "confirm_opener"
+            else:
+                try:
+                    await runtime.set_guest_opener(user_input["guest"], user_input["opener"])
+                except GuestNotFoundError:
+                    return self.async_abort(reason="no_guests")
+                except InvalidOpenerError:
+                    errors["opener"] = "invalid_opener"
+                else:
+                    return self.async_create_entry(title="", data={})
+        options = [{"value": g["id"], "label": f'{g["name"]} · {runtime.opener_name(g.get("opener"))}'} for g in guests]
+        schema = vol.Schema({
+            vol.Required("guest"): selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)),
+            vol.Required("opener"): self._opener_selector(),
+            vol.Required("confirm", default=False): bool,
+        })
+        return self.async_show_form(step_id="change_opener", data_schema=schema, errors=errors)
 
     async def async_step_show_pin(self, user_input=None):
         if user_input is not None:
@@ -175,7 +210,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 return self.async_abort(reason="pin_not_recoverable")
             return await self.async_step_view_saved_pin(pin=pin)
         options = [
-            {"value": g["id"], "label": f'{g["name"]} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
+            {"value": g["id"], "label": f'{g["name"]} · {runtime.opener_name(g.get("opener"))} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
             for g in guests
         ]
         return self.async_show_form(step_id="view_guests", data_schema=vol.Schema({
@@ -196,7 +231,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             await runtime.revoke(user_input["guest"])
             return self.async_create_entry(title="", data={})
         options = [
-            {"value": g["id"], "label": f'{g["name"]} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
+            {"value": g["id"], "label": f'{g["name"]} · {runtime.opener_name(g.get("opener"))} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
             for g in runtime.data["guests"] if eligible(g, time.time())
         ]
         if not options:

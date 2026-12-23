@@ -66,7 +66,7 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
     async def qr_page(_: web.Request) -> web.Response:
         url = escape(settings.origin, quote=True)
         instruction = (
-            f'Mit dem WLAN: <strong class="wifi-name">{escape(wifi_ssid, quote=True)}</strong> verbinden und QR-Code scannen.'
+            f'Mit dem WLAN <strong class="wifi-name">"{escape(wifi_ssid, quote=True)}"</strong> verbinden und QR-Code scannen.'
             if wifi_ssid else "Mit dem WLAN verbinden und QR-Code scannen."
         )
         return web.Response(content_type="text/html", text=f"""<!doctype html>
@@ -102,7 +102,7 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
         except Exception:
             return result(False, "Zutritt derzeit nicht möglich. Bitte klingeln.", 503)
         if ok:
-            return result(True, "Türöffner ausgelöst.")
+            return result(True, "Öffner ausgelöst.")
         return result(False, "Code ungültig oder abgelaufen.", 403)
 
     async def ring_bell(request: web.Request) -> web.Response:

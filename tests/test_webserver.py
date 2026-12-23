@@ -132,16 +132,16 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         c = await self.make_client(self.net, wifi_ssid='Gäste & <WLAN>')
         response = await c.get("/qr", headers=self.headers())
         html = await response.text()
-        self.assertIn('Mit dem WLAN: <strong class="wifi-name">Gäste &amp; &lt;WLAN&gt;</strong> verbinden und QR-Code scannen.', html)
+        self.assertIn('Mit dem WLAN <strong class="wifi-name">"Gäste &amp; &lt;WLAN&gt;"</strong> verbinden und QR-Code scannen.', html)
         self.assertNotIn("<WLAN>", html)
         self.assertEqual(await (await c.get("/qr.png", headers=self.headers())).read(), render_qr_png(self.origin))
 
     def test_print_style_has_cutout_frame(self):
         css = (Path(__file__).parent.parent / "custom_components/digital_pinpad/web/style.css").read_text()
         print_css = css.split("@media print", 1)[1]
-        self.assertIn("width: 100mm", print_css)
+        self.assertIn("width: 80mm", print_css)
         self.assertIn("border: .6mm solid black", print_css)
-        self.assertIn("border-radius: 0", print_css)
+        self.assertIn("border-radius: 3mm", print_css)
         self.assertIn("break-inside: avoid", print_css)
         self.assertIn(".qr-page nav { display: none }", print_css)
 

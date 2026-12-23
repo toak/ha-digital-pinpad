@@ -5,6 +5,24 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
+async def async_migrate_entry(hass, entry):
+    """Bind pre-multi-opener PINs to the old door before reconfiguration."""
+    if entry.version == 1:
+        from homeassistant.helpers.storage import Store
+        from .openers import bind_legacy_guests, configured_openers
+
+        try:
+            original = configured_openers(entry.data)[0]
+            store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}", private=True, atomic_writes=True)
+            data = await store.async_load()
+            if data is not None and bind_legacy_guests(data, original):
+                await store.async_save(data)
+        except Exception:
+            _LOGGER.error("Digital PIN Pad could not migrate existing opener assignments")
+            return False
+        hass.config_entries.async_update_entry(entry, version=2)
+    return entry.version == 2
+
 async def async_setup_entry(hass, entry):
     from .runtime import DigitalPinpad
     runtime = DigitalPinpad(hass, entry)

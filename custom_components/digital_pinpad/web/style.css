@@ -42,12 +42,12 @@ button:disabled { opacity: .48; cursor: default }
 .qr-page nav a:first-child { background: var(--accent); color: white; border-color: transparent }
 @media print {
  .qr-page { display: block; margin: 0; padding: 0; min-height: auto; background: white; color: black; color-scheme: light }
- .qr-page main { margin: 0 auto; padding: 0; box-shadow: none; border: 0; border-radius: 0; width: 100mm; max-width: 100%; background: white; color: black; break-inside: avoid; page-break-inside: avoid }
- .qr-page .qr-sign { padding: 8mm 6mm; border: .6mm solid black; border-radius: 0; background: white; color: black; break-inside: avoid; page-break-inside: avoid }
- .qr-page h1 { font-size: 19pt; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 4mm }
- .qr-page .qr-instructions { font-size: 12pt; margin: 0; line-height: 1.45 }
+ .qr-page main { margin: 0 auto; padding: 0; box-shadow: none; border: 0; border-radius: 0; width: 80mm; max-width: 100%; background: white; color: black; break-inside: avoid; page-break-inside: avoid }
+ .qr-page .qr-sign { padding: 7mm 5mm; border: .6mm solid black; border-radius: 3mm; background: white; color: black; break-inside: avoid; page-break-inside: avoid }
+ .qr-page h1 { font-size: 18pt; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 4mm }
+ .qr-page .qr-instructions { font-size: 11pt; margin: 0; line-height: 1.45 }
  .qr-page p, .qr-page .wifi-name { color: black }
- .qr-page img { width: 65mm; height: auto; max-width: 100%; margin: 5mm auto 2mm; background: white }
+ .qr-page img { width: 58mm; height: auto; max-width: 100%; margin: 5mm auto 2mm; background: white }
  .qr-page .qr-url { font-size: 9pt; margin: 0; line-height: 1.3 }
  .qr-page nav { display: none }
 }

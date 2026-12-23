@@ -4,9 +4,10 @@
     "step": {
       "user": {
         "title": "Lokaler Gästezugang",
-        "description": "Standardmäßig lauscht der Dienst auf allen IPv4-Schnittstellen (0.0.0.0). Das Bind-IP-Feld und ein bestimmtes erlaubtes Subnetz sind optional. Ohne Subnetz wird nur privater IPv4-Verkehr akzeptiert. Erkannte Adresse: {detected_bind}; erkanntes Subnetz: {detected_subnet}. Kein Port-Forwarding ins Internet einrichten. Die beiden Aktionen müssen verschieden sein.",
+        "description": "Standardmäßig lauscht der Dienst auf allen IPv4-Schnittstellen (0.0.0.0). Das Bind-IP-Feld und ein bestimmtes erlaubtes Subnetz sind optional. Ohne Subnetz wird nur privater IPv4-Verkehr akzeptiert. Erkannte Adresse: {detected_bind}; erkanntes Subnetz: {detected_subnet}. Kein Port-Forwarding ins Internet einrichten. Alle Öffner und die Klingel müssen verschieden sein.",
         "data": {
-          "door": "Türöffner (Button, Schloss oder Script)",
+          "door": "Standardöffner (Button, Schloss, Tor oder Script)",
+          "additional_openers": "Weitere Öffner (optional; z. B. Garagentor)",
           "bell": "Klingel (Button oder Script)",
           "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
@@ -22,7 +23,8 @@
         "title": "Digital PIN Pad neu konfigurieren",
         "description": "Prüfe deine bisherigen Einstellungen. Erkannte Adresse: {detected_bind}; erkanntes Subnetz: {detected_subnet}. Verwende 0.0.0.0 für alle IPv4-Schnittstellen und lasse das Subnetz leer, um alle privaten IPv4-Quellen zu erlauben. Bestehende Gast-PINs bleiben erhalten.",
         "data": {
-          "door": "Türöffner (Button, Schloss oder Script)",
+          "door": "Standardöffner (Button, Schloss, Tor oder Script)",
+          "additional_openers": "Weitere Öffner (optional; z. B. Garagentor)",
           "bell": "Klingel (Button oder Script)",
           "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
@@ -36,7 +38,7 @@
       }
     },
     "error": {
-      "invalid_settings": "Bitte private IP, erlaubtes Subnetz, HTTPS-Adresse, Port und unterschiedliche Entitäten prüfen.",
+      "invalid_settings": "Bitte Netzwerk, HTTPS-Adresse, Port und unterschiedliche Öffner/Klingel prüfen.",
       "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden.",
       "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten."
     },
@@ -57,7 +59,8 @@
           "enable": "Türzugang aktivieren / deaktivieren",
           "activity": "Aktivitätsprotokoll",
           "url": "QR-Code anzeigen / herunterladen",
-          "view_guests": "Gespeicherte Gast-PINs anzeigen"
+          "view_guests": "Gespeicherte Gast-PINs anzeigen",
+          "change_opener": "Öffner eines Gast-PINs ändern"
         }
       },
       "add_guest": {
@@ -65,6 +68,7 @@
         "description": "Wähle einen sechsstelligen PIN oder lasse das Feld leer, um einen zufälligen PIN zu erzeugen. Verwende keine leicht zu erratenden Codes. Setze Tage und maximale Öffnungen auf 0, wenn du jeweils kein Limit möchtest.",
         "data": {
           "name": "Name des Gastes",
+          "opener": "Öffner",
           "days": "Gültig für (Tage; 0 = unbegrenzt)",
           "uses": "Maximale Türöffnungen (0 = unbegrenzt)",
           "pin": "Eigener sechsstelliger PIN (optional)"
@@ -116,12 +120,23 @@
       "manage": {
         "title": "Digital PIN Pad",
         "description": "[Verwaltung öffnen]({panel_path})\n\nDen Eintrag in der Seitenleiste kannst du im Benutzerprofil ausblenden."
+      },
+      "change_opener": {
+        "title": "Öffner ändern",
+        "description": "Alle Personen, die diesen PIN kennen, können danach den neu ausgewählten Öffner auslösen.",
+        "data": {
+          "guest": "Gast",
+          "opener": "Neuer Öffner",
+          "confirm": "Änderung bestätigen"
+        }
       }
     },
     "error": {
       "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 aktive Gäste.",
       "invalid_pin": "Der PIN muss aus genau sechs Ziffern bestehen.",
-      "duplicate_pin": "Dieser PIN ist bereits für einen aktiven Gast vergeben."
+      "duplicate_pin": "Dieser PIN ist bereits für einen aktiven Gast vergeben.",
+      "invalid_opener": "Bitte einen konfigurierten Öffner auswählen.",
+      "confirm_opener": "Bitte bestätige die Änderung."
     },
     "abort": {
       "not_running": "Der lokale HTTPS-Server läuft nicht. Prüfe das HA-Protokoll.",

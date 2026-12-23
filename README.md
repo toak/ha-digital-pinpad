@@ -2,13 +2,14 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.9** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.2.0** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
 - Locally generated QR code in the Configure menu, with printable page and downloadable PNG; six-digit custom or random guest PINs (existing eight-digit grants remain usable).
 - All IPv4 interfaces by default; optional private bind address and client-subnet restrictions, with detected values shown for reference.
 - Admin-only management panel within Home Assistant, with native light/dark theme colors, responsive layout, PIN creation/reveal/revocation, activity history and locally rendered QR code. Sidebar shortcut can be hidden in the HA user profile.
+- Configure multiple opening targets (e.g. entrance and garage), and assign exactly one opener per PIN. Change assignments in the administrator panel.
 - Optional expiry (1–30 days or no expiry), optional usage limits and individual/bulk revocation.
 - Separate **Klingeln** action without PIN.
 - Requests accepted from private IPv4 source addresses, optionally restricted to one explicitly allowed subnet; no forwarded IP headers.
@@ -32,7 +33,8 @@ If HACS installation is unavailable, copy the folder `custom_components/digital_
 
 | Field | Example |
 |---|---|
-| Door opener | `script.guest_door_opener` (or a suitable button/lock) |
+| Default opener | `script.guest_door_opener` (or a suitable button/lock/cover) |
+| Additional openers (optional) | `cover.garage_door`, `button.side_door` |
 | Doorbell | `script.guest_ring_bell` (or button) |
 | IPv4 listen address (optional) | `0.0.0.0` (default; all IPv4 interfaces) |
 | Allowed private IPv4 subnet (optional) | Blank (default; any private IPv4 source) |
@@ -47,7 +49,15 @@ New installations listen on `0.0.0.0` (all IPv4 interfaces) by default, so start
 
 Use the guest URL as the primary QR-code address. Additional exact hostnames are comma-separated, without scheme or port; the same configured HTTPS port is used. Each hostname must resolve to HA and be covered by the TLS certificate. A POST request must have an Origin matching the specific allowed Host through which it was opened. Wildcard hosts are not supported.
 
-If your opener is a relay switch, use an existing tested momentary-opening script as the target rather than leaving the switch energized. The bell must be a different action that **never opens the door**, e.g. a script that sends your phone a notification. You may also use an existing physical bell action if available.
+### Multiple openers (e.g. entrance and garage)
+
+In **Reconfigure**, keep your original door as the **Default opener** and select other entities in **Additional openers**. Each opener and the bell must be distinct. Supported opener actions are `button.press`, `lock.unlock`, `cover.open_cover` and `script.turn_on`. For a garage cover, Digital PIN Pad calls the explicit open action, never a toggle or close action. Choose a safe opening action and verify the door's normal safety protections. If your opener is a relay switch, use an existing tested momentary-opening script rather than leaving the switch energized.
+
+In the management panel, select an **Opener** when creating a PIN. Each PIN always maps to one opener; the guest enters only the PIN and cannot choose a different target. To change an existing PIN's assignment, use the opener dropdown in the guest list and confirm the change. The PIN, expiry and remaining uses are retained. The guest only needs the same QR code/URL for all opening targets.
+
+On upgrading from a single-opener version, existing PINs are persisted with their previous default opener. Removing an opener blocks its assigned PINs until an administrator explicitly reassigns or revokes them; they never fall back to another opener. New opening events and activity entries include the specific opener entity; older entries may not.
+
+The bell must be a separate action that **never opens any door**, e.g. a script that sends your phone a notification. You may also use an existing physical bell action if available.
 
 If HA is installed in a container, use appropriate container networking for the dedicated port. An explicit bind address must exist within HA's network namespace. The default listener accepts TCP connections on all IPv4 interfaces; the application rejects disallowed source addresses before any page or action is served. Restrict connectivity using your firewall/router as well. Do not bind the HA administration port (8123).
 
@@ -133,13 +143,13 @@ The panel communicates with Home Assistant's authenticated WebSocket API, which 
 ### Create and use a PIN
 
 Use the management panel (or the original options dialog if the panel does not load):
-1. **Create guest PIN**: choose a name and a personal six-digit PIN (including leading zeros), or leave the PIN blank for a random one. Avoid obvious codes. Choose duration and opening limit; 0 days means no expiry, and 0 openings means unlimited. Use both zeros for a PIN that remains valid until revoked. The PIN can be retrieved through the administrator interface. Previously created, hashed-only PINs cannot be retrieved. Active duplicate PINs are rejected.
+1. **Create guest PIN**: choose a name and a personal six-digit PIN (including leading zeros), or leave the PIN blank for a random one. Avoid obvious codes. Select the assigned opener, duration and opening limit; 0 days means no expiry, and 0 openings means unlimited. Use both zeros for a PIN that remains valid until revoked. The PIN can be retrieved through the administrator interface. Previously created, hashed-only PINs cannot be retrieved. Active duplicate PINs are rejected.
 2. **Enable / disable door access**: check or change whether PIN access is enabled. New installations are enabled by default; no one can open the door before an administrator creates a valid PIN.
 3. **Show / download QR code**: the QR code for your configured HTTPS URL is displayed in Home Assistant. Open the printable page or download the PNG. The QR code is just the HTTPS address, never a secret PIN. The printable page is also available at `/qr`, with the image at `/qr.png`, on the local PIN pad server. Both routes use the same network, TLS and host restrictions as the PIN pad. No external QR service is contacted.
-4. Print the QR code. Set the optional Wi-Fi name (SSID) in the integration's **Reconfigure** dialog to include it in the sign. The printable page has the heading “Digitales Pinpad”, instructions and a black rectangular cut-out frame (100 mm wide). Use your browser's print command, preferably at 100% scale with browser headers and footers disabled. The QR image remains unchanged and contains only the guest URL, not a Wi-Fi password. Guests first join the indicated Wi-Fi, then scan the door URL.
+4. Print the QR code. Set the optional Wi-Fi name (SSID) in the integration's **Reconfigure** dialog to include it in the sign. The printable page has the heading “Digitales Pinpad”, instructions and a black cut-out frame with rounded corners (80 mm wide). Use your browser's print command, preferably at 100% scale with browser headers and footers disabled. The QR image remains unchanged and contains only the guest URL, not a Wi-Fi password. Guests first join the indicated Wi-Fi, then scan the door URL.
 5. The PIN is invalid after any configured expiry or exhaustion, or immediately when revoked. Doorbell remains available independently.
 
-Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the options dialog). The recent activity list shows up to 50 entries. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the door opener, bell, Wi-Fi name, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
+Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the options dialog). The recent activity list shows up to 50 entries. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the configured openers, bell, Wi-Fi name, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
 
 ### Troubleshooting setup
 
@@ -148,10 +158,10 @@ If Home Assistant reports that setup failed, check the integration error in Sett
 If public DNS resolves the guest hostname to the correct private address, but the hostname fails to resolve on your Wi-Fi, see [FRITZ!Box: local HTTPS without an additional DNS server](#fritzbox-local-https-without-an-additional-dns-server).
 
 ## Automation events
-- `digital_pinpad_opening` with `guest` and `dispatched` (boolean): issued/failed door command; not a physical confirmation.
+- `digital_pinpad_opening` with `guest`, `opener` (entity ID) and `dispatched` (boolean): issued/failed door command; not a physical confirmation.
 - `digital_pinpad_bell` with `dispatched` (boolean): results of bell action.
   
-Create automations such as sending a mobile notification; do not make an event trigger a second door opening. The door opener is called by the integration itself.
+Create automations such as sending a mobile notification; do not make an event trigger a second door opening. The PIN's assigned opener is called by the integration itself.
 
 ## Security model and limitations
 This is supplementary guest access, not a certified access-control system. Anyone on the permitted network can see the keypad and ring; the PIN is the door credential. Guest PINs are verified against scrypt derivations. New PINs additionally have a recoverable encrypted copy for administrators. The encryption key is stored in the same private HA storage, so anyone with access to that storage or a backup can recover these PINs. Older hashed-only PINs cannot be displayed. Newly created PINs have six digits; older eight-digit PINs remain usable until expiry, exhaustion or revocation. Chosen six-digit PINs and permanent grants increase guessing and long-term exposure risks; use random PINs and limited duration/uses whenever possible. A salt and current hashes live in private HA storage, so protect HA backups and administrator accounts; a stolen storage file could still support an offline attack. Short PINs do not replace strong credentials for general accounts.
@@ -162,7 +172,7 @@ Six PIN submissions per source IP and 18 total in five minutes; two bell submiss
 - [ ] Use a test script that toggles a harmless helper before selecting the real opener.
 - [ ] Confirm public/mobile-data clients cannot use the page and that the router does not forward port 8787. If a custom subnet is configured, verify other private subnets are also rejected.
 - [ ] Check the same address works with no HTTPS warning on an iPhone and Android phone in guest Wi-Fi.
-- [ ] Verify disabled access, correct and incorrect PIN, expiry, usage limit, revocation, restart, and repeated bell presses.
+- [ ] Verify disabled access, correct and incorrect PIN, expiry, usage limit, revocation, restart, and repeated bell presses. Verify that each PIN activates only its assigned opener and that removing an opener blocks its PINs.
 - [ ] Verify bell action never opens the door and that door action pulses rather than latches.
 - [ ] Keep ordinary access/egress and a fallback key working if power, Wi-Fi or HA fails.
 

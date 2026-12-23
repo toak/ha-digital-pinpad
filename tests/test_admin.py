@@ -17,21 +17,23 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.runtime = SimpleNamespace(
             closed=False, lock=asyncio.Lock(), network=SimpleNamespace(origin="https://door.example.test:8787"),
             qr_png=b"fake image",
+            openers=("lock.front", "cover.garage"),
+            opener_choices=lambda: [{"id": "lock.front", "name": "Front door"}, {"id": "cover.garage", "name": "Garage"}],
             data={"enabled": True, "salt": "SECRET", "display_key": key, "guests": [
-                {"id": "active", "name": "Family", "expires": None, "remaining": None, "digest": "SECRET",
+                {"id": "active", "name": "Family", "opener": "lock.front", "expires": None, "remaining": None, "digest": "SECRET",
                  "display_pin": encrypt_display_pin("012345", key)},
-                {"id": "legacy", "name": "Legacy", "expires": None, "remaining": 1, "digest": "SECRET"},
+                {"id": "legacy", "name": "Legacy", "opener": "cover.garage", "expires": None, "remaining": 1, "digest": "SECRET"},
                 {"id": "expired", "name": "Expired", "expires": time.time()-2, "remaining": 3,
                  "digest": "SECRET", "display_pin": encrypt_display_pin("987654", key)},
             ], "log": [{"time": 42, "action": "created", "name": "Family", "pin": "DO NOT RETURN"}]},
             create_guest=AsyncMock(return_value="012345"), revoke=AsyncMock(),
-            revoke_all=AsyncMock(), set_enabled=AsyncMock())
+            revoke_all=AsyncMock(), set_enabled=AsyncMock(), set_guest_opener=AsyncMock())
 
     async def call(self, action, **kwargs):
         return await admin_operation(self.runtime, {"action": action, **kwargs}, is_admin=True)
 
     async def test_non_admin_cannot_read_or_mutate(self):
-        for action in ("get", "create", "reveal", "revoke", "revoke_all", "set_enabled"):
+        for action in ("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_opener"):
             with self.assertRaises(AdminError) as error:
                 await admin_operation(self.runtime, {"action": action}, is_admin=False)
             self.assertEqual(error.exception.code, "unauthorized")
@@ -39,6 +41,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.revoke.assert_not_awaited()
         self.runtime.revoke_all.assert_not_awaited()
         self.runtime.set_enabled.assert_not_awaited()
+        self.runtime.set_guest_opener.assert_not_awaited()
 
     async def test_list_has_no_secrets_and_omits_expired(self):
         result = await self.call("get")
@@ -57,7 +60,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_create_and_mutate(self):
         self.assertEqual(await self.call("create", name="New", days=7, uses=0, pin="012345"), {"pin": "012345"})
-        self.runtime.create_guest.assert_awaited_once_with("New", 7, 0, "012345")
+        self.runtime.create_guest.assert_awaited_once_with("New", 7, 0, "012345", "lock.front")
         for limits in ({"days": 31, "uses": 1}, {"days": True, "uses": 1}, {"days": 1, "uses": -1}):
             with self.assertRaises(AdminError):
                 await self.call("create", name="New", **limits)
@@ -70,6 +73,27 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.revoke_all.assert_not_awaited()
         await self.call("revoke_all", confirm=True)
         self.runtime.revoke_all.assert_awaited_once()
+
+    async def test_opener_assignment(self):
+        state = await self.call("get")
+        self.assertEqual(state["default_opener"], "lock.front")
+        self.assertEqual(state["guests"][1]["opener"], "cover.garage")
+        self.assertTrue(state["guests"][0]["opener_configured"])
+        self.runtime.data["guests"][0]["opener"] = "lock.removed"
+        state = await self.call("get")
+        self.assertFalse(state["guests"][0]["opener_configured"])
+        self.assertEqual(state["guests"][0]["opener"], "lock.removed")
+        await self.call("create", name="Garage guest", days=7, uses=0, pin="012345", opener="cover.garage")
+        self.runtime.create_guest.assert_awaited_once_with("Garage guest", 7, 0, "012345", "cover.garage")
+        with self.assertRaises(AdminError):
+            await self.call("create", name="Bad target", days=7, uses=0, opener="button.bell")
+        for kwargs in ({"guest_id":"active", "opener":"cover.garage", "confirm":False},
+                       {"guest_id":"active", "opener":"script.unconfigured", "confirm":True}):
+            with self.assertRaises(AdminError):
+                await self.call("set_opener", **kwargs)
+        self.runtime.set_guest_opener.assert_not_awaited()
+        await self.call("set_opener", guest_id="active", opener="cover.garage", confirm=True)
+        self.runtime.set_guest_opener.assert_awaited_once_with("active", "cover.garage")
 
     async def test_unloaded_runtime_rejects_all_operations(self):
         self.runtime.closed = True

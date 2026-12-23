@@ -4,9 +4,10 @@
     "step": {
       "user": {
         "title": "Local guest access",
-        "description": "The service listens on all IPv4 interfaces (0.0.0.0) by default. A bind address and a specific allowed subnet are optional. Without a subnet, only private IPv4 sources are accepted. Detected address: {detected_bind}; detected subnet: {detected_subnet}. Do not expose the port to the Internet. The actions must be different.",
+        "description": "The service listens on all IPv4 interfaces (0.0.0.0) by default. A bind address and a specific allowed subnet are optional. Without a subnet, only private IPv4 sources are accepted. Detected address: {detected_bind}; detected subnet: {detected_subnet}. Do not expose the port to the Internet. Each opener and the bell must be distinct.",
         "data": {
-          "door": "Door opener (button, lock or script)",
+          "door": "Default opener (button, lock, cover or script)",
+          "additional_openers": "Additional openers (optional; e.g. garage door)",
           "bell": "Doorbell (button or script)",
           "bind": "IPv4 listen address (optional; default 0.0.0.0)",
           "subnet": "Allowed private IPv4 subnet (optional)",
@@ -22,7 +23,8 @@
         "title": "Reconfigure Digital PIN Pad",
         "description": "Review your existing settings. Detected address: {detected_bind}; detected subnet: {detected_subnet}. Use 0.0.0.0 for all IPv4 interfaces and clear the subnet to permit any private IPv4 source. Existing guest PINs are retained.",
         "data": {
-          "door": "Door opener (button, lock or script)",
+          "door": "Default opener (button, lock, cover or script)",
+          "additional_openers": "Additional openers (optional; e.g. garage door)",
           "bell": "Doorbell (button or script)",
           "bind": "IPv4 listen address (optional; default 0.0.0.0)",
           "subnet": "Allowed private IPv4 subnet (optional)",
@@ -36,7 +38,7 @@
       }
     },
     "error": {
-      "invalid_settings": "Check the private IP, allowed subnet, HTTPS URL, port and two distinct entities.",
+      "invalid_settings": "Check network settings, HTTPS URL, port and distinct opening and bell targets.",
       "invalid_certificate": "Cannot load TLS certificate and private key.",
       "invalid_wifi_ssid": "The Wi-Fi name must be printable and no longer than 32 UTF-8 bytes."
     },
@@ -57,7 +59,8 @@
           "enable": "Enable / disable door access",
           "activity": "Activity log",
           "url": "Show / download QR code",
-          "view_guests": "View saved guest PINs"
+          "view_guests": "View saved guest PINs",
+          "change_opener": "Change a guest PIN's opener"
         }
       },
       "add_guest": {
@@ -65,6 +68,7 @@
         "description": "Choose a six-digit PIN or leave it blank to generate a random PIN. Avoid easy-to-guess codes. Set validity and maximum openings to 0 for no respective limit.",
         "data": {
           "name": "Guest name",
+          "opener": "Opener",
           "days": "Valid for (days; 0 = no expiry)",
           "uses": "Maximum openings (0 = unlimited)",
           "pin": "Custom six-digit PIN (optional)"
@@ -116,12 +120,23 @@
       "manage": {
         "title": "Digital PIN Pad",
         "description": "[Open Digital PIN Pad]({panel_path})\n\nYou can hide the sidebar shortcut in your user profile."
+      },
+      "change_opener": {
+        "title": "Change opener",
+        "description": "Anyone who knows this PIN will be able to activate the newly selected opener.",
+        "data": {
+          "guest": "Guest",
+          "opener": "New opener",
+          "confirm": "Confirm change"
+        }
       }
     },
     "error": {
       "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 active guests.",
       "invalid_pin": "Enter exactly six digits.",
-      "duplicate_pin": "This PIN already belongs to an active guest."
+      "duplicate_pin": "This PIN already belongs to an active guest.",
+      "invalid_opener": "Select a configured opener.",
+      "confirm_opener": "Confirm the change."
     },
     "abort": {
       "not_running": "The local HTTPS server is not running. Check the HA logs.",
