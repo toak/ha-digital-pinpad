@@ -2,9 +2,10 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.5** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.1.6** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
+- Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
 - Locally generated QR code in the Configure menu, with printable page and downloadable PNG; six-digit custom or random guest PINs (existing eight-digit grants remain usable).
 - All IPv4 interfaces by default; optional private bind address and client-subnet restrictions, with detected values shown for reference.
 - Configuration and administration from the Home Assistant integration's Configure menu.
