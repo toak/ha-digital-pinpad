@@ -39,35 +39,56 @@ def local_time(timestamp):
 class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
+    async def _detect_network(self):
+        try:
+            return detect_local_network(await network.async_get_adapters(self.hass))
+        except (HomeAssistantError, OSError):
+            return None
+
+    async def _validate_settings(self, user_input):
+        try:
+            parse_network(user_input["bind"], user_input["port"], user_input["subnet"], user_input["url"])
+            if (user_input["door"] == user_input["bell"] or
+                user_input["door"].split(".")[0] not in OPEN_DOMAINS or
+                user_input["bell"].split(".")[0] not in BELL_DOMAINS):
+                raise ValueError("Invalid target")
+        except (TypeError, ValueError):
+            return {"base": "invalid_settings"}
+        try:
+            await self.hass.async_add_executor_job(prepare_files, user_input["certificate"], user_input["private_key"])
+        except (OSError, ValueError):
+            return {"base": "invalid_certificate"}
+        return {}
+
     async def async_step_user(self, user_input=None):
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
         errors = {}
         if user_input is not None:
-            try:
-                parse_network(user_input["bind"], user_input["port"], user_input["subnet"], user_input["url"])
-                if (user_input["door"] == user_input["bell"] or
-                    user_input["door"].split(".")[0] not in OPEN_DOMAINS or
-                    user_input["bell"].split(".")[0] not in BELL_DOMAINS):
-                    raise ValueError("Invalid target")
-            except (TypeError, ValueError):
-                errors["base"] = "invalid_settings"
-            if not errors:
-                try:
-                    await self.hass.async_add_executor_job(prepare_files, user_input["certificate"], user_input["private_key"])
-                except (OSError, ValueError):
-                    errors["base"] = "invalid_certificate"
+            errors = await self._validate_settings(user_input)
             if not errors:
                 return self.async_create_entry(title="Digital PIN Pad", data=user_input)
         if user_input is None:
-            try:
-                detected = detect_local_network(await network.async_get_adapters(self.hass))
-            except (HomeAssistantError, OSError):
-                detected = None
-            schema = setup_schema(detected)
+            schema = setup_schema(await self._detect_network())
         else:
             schema = self.add_suggested_values_to_schema(setup_schema(), user_input)
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_reconfigure(self, user_input=None):
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        if user_input is not None:
+            errors = await self._validate_settings(user_input)
+            if not errors:
+                # The entry ID (and therefore the guest PIN storage) stays the
+                # same. Never automatically replace an existing allowed subnet.
+                return self.async_update_reload_and_abort(entry, data_updates=user_input)
+        detected = await self._detect_network() or ("—", "—")
+        schema = self.add_suggested_values_to_schema(
+            setup_schema(), dict(entry.data) if user_input is None else user_input
+        )
+        return self.async_show_form(step_id="reconfigure", errors=errors, data_schema=schema,
+            description_placeholders={"detected_bind": detected[0], "detected_subnet": detected[1]})
 
     @staticmethod
     def async_get_options_flow(config_entry):

@@ -9,7 +9,7 @@ async def async_setup_entry(hass, entry):
     return True
 
 async def async_unload_entry(hass, entry):
-    runtime = hass.data[DOMAIN].pop(entry.entry_id, None)
+    runtime = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     if runtime:
         await runtime.close()
     return True

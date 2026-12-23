@@ -15,6 +15,20 @@
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Digital PIN Pad",
+        "description": "Review your existing settings. Detected private IPv4 address: {detected_bind}; detected local subnet: {detected_subnet}. Enter the detected values if you want to use them. Existing guest PINs are retained; the allowed subnet only changes if you edit it.",
+        "data": {
+          "door": "Door opener (button, lock or script)",
+          "bell": "Doorbell (button or script)",
+          "bind": "Private IPv4 address of HA (auto-filled when possible)",
+          "subnet": "Allowed local IPv4 subnet (CIDR)",
+          "port": "Separate HTTPS port",
+          "url": "Guest HTTPS URL including port",
+          "certificate": "TLS certificate path",
+          "private_key": "TLS private key path"
+        }
       }
     },
     "error": {
@@ -22,7 +36,8 @@
       "invalid_certificate": "Cannot load TLS certificate and private key."
     },
     "abort": {
-      "single_instance_allowed": "Only one guest access installation is supported."
+      "single_instance_allowed": "Only one guest access installation is supported.",
+      "reconfigure_successful": "Configuration saved. The service will reload."
     }
   },
   "options": {

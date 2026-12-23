@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.1.3** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Permanent guest URL for a printed QR code; eight-digit random guest PINs.
@@ -66,7 +66,11 @@ Open the integration's **Configure** menu:
 4. Print the QR code. Guests first join guest Wi-Fi (optionally print a separate Wi-Fi QR), then scan the door URL. They see the keypad and doorbell button.
 5. The PIN is invalid after expiry/exhaustion or immediately when revoked. Doorbell remains available independently.
 
-Use the activity menu to view the recent operations. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. Remove the integration to stop the server and delete its local credentials; changing the bind IP/targets in v0.1.x requires reinstallation, which discards existing PINs.
+Use the activity menu to view the recent operations. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the door opener, bell, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
+
+### Troubleshooting setup
+
+If Home Assistant reports that setup failed, check the integration error in Settings → Devices & services or Settings → System → Logs. Version 0.1.3 reports which startup stage failed and includes OS error details for certificate or HTTPS listener failures. Check the bind address, port conflicts and TLS certificate/key files as applicable. Existing network settings can be corrected via **Reconfigure**. The generic custom-integration warning from Home Assistant does not itself indicate a startup failure.
 
 ## Automation events
 - `digital_pinpad_opening` with `guest` and `dispatched` (boolean): issued/failed door command; not a physical confirmation.

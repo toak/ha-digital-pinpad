@@ -40,9 +40,11 @@ class DigitalPinpad:
         self.stop_listener = None
 
     async def start(self):
+        stage = "validating network settings"
         try:
             cfg = self.entry.data
             self.network = parse_network(cfg["bind"], cfg["port"], cfg["subnet"], cfg["url"])
+            stage = "loading guest storage"
             self.data = await self.store.async_load()
             if self.data is None:
                 self.data = {"salt": secrets.token_hex(32), "enabled": False, "guests": [], "log": []}
@@ -52,8 +54,10 @@ class DigitalPinpad:
                 len(bytes.fromhex(self.data["salt"])) != 32 or
                 not isinstance(self.data["guests"], list) or not isinstance(self.data["log"], list)):
                 raise ValueError("Invalid storage")
+            stage = "loading TLS certificate and web files"
             context, assets = await self.hass.async_add_executor_job(
                 prepare_files, cfg["certificate"], cfg["private_key"])
+            stage = f"starting HTTPS listener on {self.network.bind}:{self.network.port}"
             self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring),
                                         access_log=None, shutdown_timeout=2)
             await self.runner.setup()
@@ -61,7 +65,12 @@ class DigitalPinpad:
             await site.start()
         except Exception as exc:
             await self.close()
-            raise ConfigEntryNotReady("Digital PIN Pad could not start: check bind IP, port, TLS certificate and storage.") from exc
+            # Only include OS error details for TLS/listener failures. Do not
+            # print guest storage contents or credentials in setup messages.
+            detail = type(exc).__name__
+            if isinstance(exc, OSError) and stage != "loading guest storage":
+                detail += f": {exc}"
+            raise ConfigEntryNotReady(f"Digital PIN Pad could not start while {stage}: {detail}") from exc
         self.stop_listener = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.on_stop)
 
     async def on_stop(self, _event):

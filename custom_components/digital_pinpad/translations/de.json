@@ -15,6 +15,20 @@
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel"
         }
+      },
+      "reconfigure": {
+        "title": "Digital PIN Pad neu konfigurieren",
+        "description": "Prüfe deine bisherigen Einstellungen. Erkannte private IPv4-Adresse: {detected_bind}; erkanntes lokales Subnetz: {detected_subnet}. Übernimm die erkannten Werte bei Bedarf manuell. Bestehende Gast-PINs bleiben erhalten; eine Änderung des erlaubten Subnetzes erfolgt nur durch deine Eingabe.",
+        "data": {
+          "door": "Türöffner (Button, Schloss oder Script)",
+          "bell": "Klingel (Button oder Script)",
+          "bind": "Private IPv4-Adresse von HA (automatisch vorbelegt)",
+          "subnet": "Erlaubtes lokales IPv4-Subnetz (CIDR)",
+          "port": "Separater HTTPS-Port",
+          "url": "HTTPS-Adresse inklusive Port",
+          "certificate": "Pfad zum TLS-Zertifikat",
+          "private_key": "Pfad zum privaten TLS-Schlüssel"
+        }
       }
     },
     "error": {
@@ -22,7 +36,8 @@
       "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden."
     },
     "abort": {
-      "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt."
+      "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt.",
+      "reconfigure_successful": "Konfiguration gespeichert. Der Dienst wird neu geladen."
     }
   },
   "options": {
