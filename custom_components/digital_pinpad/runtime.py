@@ -20,6 +20,7 @@ from .security import (allocate_pin, consume_use, digest_pin, eligible, grant_li
 from .openers import (bind_legacy_guests, configured_openers, resolve_guest_openers,
                       assigned_openers, assign_openers, validate_assignment,
                       InvalidOpenerError, GuestNotFoundError)
+from .notifications import configured_notification_targets, send_pin_usage
 from .qr import render_qr_png
 from .webserver import create_app
 
@@ -45,12 +46,17 @@ class DigitalPinpad:
         self.closed = False
         self.stop_listener = None
         self.sessions = {}
+        self.notification_targets = ()
+        self.notification_tasks = set()
 
     async def start(self):
         stage = "validating network settings"
         try:
             cfg = self.entry.data
             self.openers = configured_openers(cfg)
+            stage = "validating notification settings"
+            self.notification_targets = configured_notification_targets(cfg)
+            stage = "validating network settings"
             self.network = parse_network(cfg.get("bind"), cfg["port"], cfg.get("subnet"), cfg["url"],
                                          cfg.get("additional_hosts"))
             stage = "loading guest storage"
@@ -95,6 +101,11 @@ class DigitalPinpad:
     async def close(self):
         self.closed = True
         self.sessions.clear()
+        tasks = tuple(self.notification_tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
         if self.stop_listener:
             self.stop_listener()
             self.stop_listener = None
@@ -262,6 +273,23 @@ class DigitalPinpad:
             return {"token": token, "expires_in": 60,
                     "openers": [{"id": o["id"], "name": o["name"]} for o in self.opener_choices() if o["id"] in targets]}
 
+    def queue_pin_notification(self, guest_name, opener):
+        """Schedule after committing an admitted use, independently of opening."""
+        if self.closed or not self.notification_targets:
+            return
+        try:
+            opener_name = self.opener_name(opener)
+            job = send_pin_usage(self.hass, self.notification_targets, guest_name, opener_name)
+            try:
+                task = self.hass.async_create_task(job, name="digital_pinpad_pin_notification")
+            except Exception:
+                job.close()
+                raise
+            self.notification_tasks.add(task)
+            task.add_done_callback(self.notification_tasks.discard)
+        except Exception:
+            _LOGGER.warning("Digital PIN Pad could not schedule a PIN usage notification")
+
     async def unlock(self, token, opener, peer, host):
         """Recheck the live grant and consume each selected target at most once."""
         async with self.lock:
@@ -285,6 +313,7 @@ class DigitalPinpad:
             consume_use(admitted)
             self.append_log(data, "opening_requested", admitted["name"], opener)
             await self.write(data)
+            self.queue_pin_notification(admitted["name"], opener)
             ok = False
             try:
                 ok = await self.dispatch(opener, OPEN_DOMAINS)

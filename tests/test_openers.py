@@ -72,11 +72,13 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.lock=asyncio.Lock()
         self.rt.closed=False
         self.rt.sessions={}
+        self.rt.notification_targets=()
+        self.rt.notification_tasks=set()
         self.rt.openers=("lock.front","cover.garage")
         self.rt.entry=SimpleNamespace(data={"door":"lock.front","bell":"button.bell","additional_openers":["cover.garage"]})
         async def executor(fn,*args):
             return fn(*args)
-        self.rt.hass=SimpleNamespace(async_add_executor_job=executor,
+        self.rt.hass=SimpleNamespace(async_add_executor_job=executor, async_create_task=asyncio.create_task,
             services=SimpleNamespace(has_service=Mock(return_value=True),async_call=AsyncMock()),
             states=SimpleNamespace(get=Mock(return_value=SimpleNamespace(state="ready",attributes={}))),
             bus=SimpleNamespace(async_fire=Mock()))
@@ -212,3 +214,52 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.rt.unlock(auth["token"],"button.side","peer","host"))
         self.assertIsNone(await self.rt.unlock(auth["token"],"cover.garage","peer","host"))
         self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_notifications_only_for_consumed_pin_usage(self):
+        self.rt.notification_targets=("notify.phone_one","notify.phone_two")
+        await self.rt.set_guest_openers("front",["lock.front","cover.garage"])
+        await self.rt.set_opener_name("lock.front","Haustüre")
+        await self.rt.set_opener_name("cover.garage","Garage")
+        self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        auth=await self.rt.authorize("012345","peer","host")
+        self.assertFalse(self.rt.notification_tasks)
+        self.assertIsNone(await self.rt.unlock(auth["token"],"button.bell","peer","host"))
+        self.assertFalse(self.rt.notification_tasks)
+        await self.rt.ring()
+        self.assertFalse(self.rt.notification_tasks)
+        self.assertTrue((await self.rt.unlock(auth["token"],"lock.front","peer","host"))["ok"])
+        self.assertIsNone(await self.rt.unlock(auth["token"],"lock.front","peer","host"))
+        self.assertTrue((await self.rt.unlock(auth["token"],"cover.garage","peer","host"))["ok"])
+        await asyncio.gather(*tuple(self.rt.notification_tasks))
+        sends=[call for call in self.rt.hass.services.async_call.await_args_list if call.args[:2]==("notify","send_message")]
+        self.assertEqual(len(sends),4)
+        self.assertEqual({call.kwargs["target"]["entity_id"] for call in sends},{"notify.phone_one","notify.phone_two"})
+        self.assertEqual({call.args[2]["message"] for call in sends},{"Front used a PIN to request opening: Haustüre.","Front used a PIN to request opening: Garage."})
+        self.assertTrue(all(call.args[2]["title"]=="Digital PIN Pad" for call in sends))
+        self.assertTrue(all("012345" not in repr(call) and auth["token"] not in repr(call) for call in sends))
+
+    async def test_notification_failure_or_slow_delivery_does_not_block_opener(self):
+        self.rt.notification_targets=("notify.bad","notify.slow")
+        run=asyncio.Event()
+        async def service(domain, action, data, **kwargs):
+            if domain=="notify":
+                if kwargs["target"]["entity_id"]=="notify.bad":
+                    raise RuntimeError("notification failed")
+                await run.wait()
+        self.rt.hass.services.async_call.side_effect=service
+        with self.assertLogs("custom_components.digital_pinpad.notifications",level="WARNING"):
+            self.assertTrue(await asyncio.wait_for(self.open_pin("012345"),timeout=1))
+            self.assertEqual(self.rt.data["guests"][0]["remaining"],1)
+            self.assertTrue(self.rt.notification_tasks)
+            run.set()
+            await asyncio.gather(*tuple(self.rt.notification_tasks))
+
+    async def test_failed_dispatch_still_notifies_about_admitted_use(self):
+        self.rt.notification_targets=("notify.phone",)
+        self.rt.hass.services.has_service.side_effect=lambda domain, service: domain=="notify"
+        self.assertFalse(await self.open_pin("012345"))
+        self.assertEqual(self.rt.data["guests"][0]["remaining"],1)
+        await asyncio.gather(*tuple(self.rt.notification_tasks))
+        self.rt.hass.services.async_call.assert_awaited_once_with("notify","send_message",{
+            "title":"Digital PIN Pad","message":"Front used a PIN to request opening: lock.front."
+        },target={"entity_id":"notify.phone"},blocking=True)

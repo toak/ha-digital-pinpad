@@ -9,6 +9,7 @@
           "door": "Default opener (button, lock, cover or script)",
           "additional_openers": "Additional openers (optional; e.g. garage door)",
           "bell": "Doorbell (button or script)",
+          "notification_targets": "PIN usage notification recipients (optional)",
           "bind": "IPv4 listen address (optional; default 0.0.0.0)",
           "subnet": "Allowed private IPv4 subnet (optional)",
           "port": "Separate HTTPS port",
@@ -17,6 +18,9 @@
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
           "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
+        },
+        "data_description": {
+          "notification_targets": "Select notify entities to alert for every opening requested with a valid PIN. Leave empty to disable notifications."
         }
       },
       "reconfigure": {
@@ -26,6 +30,7 @@
           "door": "Default opener (button, lock, cover or script)",
           "additional_openers": "Additional openers (optional; e.g. garage door)",
           "bell": "Doorbell (button or script)",
+          "notification_targets": "PIN usage notification recipients (optional)",
           "bind": "IPv4 listen address (optional; default 0.0.0.0)",
           "subnet": "Allowed private IPv4 subnet (optional)",
           "port": "Separate HTTPS port",
@@ -34,13 +39,17 @@
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
           "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
+        },
+        "data_description": {
+          "notification_targets": "Select notify entities to alert for every opening requested with a valid PIN. Leave empty to disable notifications."
         }
       }
     },
     "error": {
       "invalid_settings": "Check network settings, HTTPS URL, port and distinct opening and bell targets.",
       "invalid_certificate": "Cannot load TLS certificate and private key.",
-      "invalid_wifi_ssid": "The Wi-Fi name must be printable and no longer than 32 UTF-8 bytes."
+      "invalid_wifi_ssid": "The Wi-Fi name must be printable and no longer than 32 UTF-8 bytes.",
+      "invalid_notification_targets": "Select only notify entities."
     },
     "abort": {
       "single_instance_allowed": "Only one guest access installation is supported.",

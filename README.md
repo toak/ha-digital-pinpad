@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.3.0** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.3.1** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -12,6 +12,7 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - Configure multiple opening targets (e.g. entrance and garage), and assign one or more openers per PIN with custom guest-facing names. Change assignments in the administrator panel.
 - Optional expiry (1–30 days or no expiry), optional usage limits and individual/bulk revocation.
 - Separate **Klingeln** action without PIN.
+- Optional notifications to one or more configured Home Assistant notify entities whenever a valid PIN is used to request an opening.
 - Requests accepted from private IPv4 source addresses, optionally restricted to one explicitly allowed subnet; no forwarded IP headers.
 - Dedicated port, TLS required, no Home Assistant access tokens in the browser, no CORS, exact host allow-list and matching origin checks.
 - Memory-hard PIN hashing; request limits before PIN verification; no PINs in the audit log.
@@ -36,6 +37,7 @@ If HACS installation is unavailable, copy the folder `custom_components/digital_
 | Default opener | `script.guest_door_opener` (or a suitable button/lock/cover) |
 | Additional openers (optional) | `cover.garage_door`, `button.side_door` |
 | Doorbell | `script.guest_ring_bell` (or button) |
+| PIN usage notification recipients (optional) | `notify.phone_one`, `notify.phone_two` |
 | IPv4 listen address (optional) | `0.0.0.0` (default; all IPv4 interfaces) |
 | Allowed private IPv4 subnet (optional) | Blank (default; any private IPv4 source) |
 | HTTPS port | `8787` |
@@ -48,6 +50,12 @@ If HACS installation is unavailable, copy the folder `custom_components/digital_
 New installations listen on `0.0.0.0` (all IPv4 interfaces) by default, so startup does not depend on HA's exact IP. Optionally enter a specific private IPv4 address. Leave the allowed subnet blank to permit requests from any RFC 1918 private IPv4 source (10/8, 172.16/12, 192.168/16); public, loopback, link-local, carrier-grade NAT and IPv6 source addresses are rejected. Set a specific CIDR, such as `192.168.30.0/24`, to restrict clients to a particular network. Home Assistant's detected address and network prefix are shown for reference. Existing installations retain their saved settings; use Reconfigure to change them. A DHCP reservation remains useful for stable DNS resolution.
 
 Use the guest URL as the primary QR-code address. Additional exact hostnames are comma-separated, without scheme or port; the same configured HTTPS port is used. Each hostname must resolve to HA and be covered by the TLS certificate. A POST request must have an Origin matching the specific allowed Host through which it was opened. Wildcard hosts are not supported.
+
+### PIN usage notifications
+
+In the initial configuration or **Reconfigure**, select one or more **PIN usage notification recipients** (Home Assistant `notify.*` entities supporting `notify.send_message`). Leave the field empty to disable these notifications. Existing installations have notifications disabled until recipients are selected. No additional automation or script is required.
+
+Each authorized opening request that consumes a PIN use triggers a background notification. The title is Digital PIN Pad; the message names the guest and the opener (using its custom display name when set), for example, “Family used a PIN to request opening: Entrance.” The actual PIN and session token are never included. Simply verifying a PIN, entering a wrong PIN or ringing the bell does not send this notification. Each requested opener produces its own alert, even if a physical command subsequently fails. Notification delivery is independent of the opener command and depends on the selected notify integration; an offline phone or failed notification must not prevent access. Existing doorbell notification scripts are unaffected.
 
 ### Multiple openers (e.g. entrance and garage)
 

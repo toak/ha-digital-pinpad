@@ -9,6 +9,7 @@
           "door": "Standardöffner (Button, Schloss, Tor oder Script)",
           "additional_openers": "Weitere Öffner (optional; z. B. Garagentor)",
           "bell": "Klingel (Button oder Script)",
+          "notification_targets": "Empfänger für PIN-Benachrichtigungen (optional)",
           "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
@@ -17,6 +18,9 @@
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
+        },
+        "data_description": {
+          "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren."
         }
       },
       "reconfigure": {
@@ -26,6 +30,7 @@
           "door": "Standardöffner (Button, Schloss, Tor oder Script)",
           "additional_openers": "Weitere Öffner (optional; z. B. Garagentor)",
           "bell": "Klingel (Button oder Script)",
+          "notification_targets": "Empfänger für PIN-Benachrichtigungen (optional)",
           "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
@@ -34,13 +39,17 @@
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
+        },
+        "data_description": {
+          "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren."
         }
       }
     },
     "error": {
       "invalid_settings": "Bitte Netzwerk, HTTPS-Adresse, Port und unterschiedliche Öffner/Klingel prüfen.",
       "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden.",
-      "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten."
+      "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten.",
+      "invalid_notification_targets": "Bitte nur Notify-Entitäten auswählen."
     },
     "abort": {
       "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt.",
