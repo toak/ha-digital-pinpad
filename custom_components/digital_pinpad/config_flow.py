@@ -298,7 +298,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data={})
         # The activity details are available to admins only; no PIN is logged.
-        lines = [f'{local_time(item["time"])} — {item["action"]} — {item["name"]}' for item in reversed(self.runtime.data["log"][-15:])]
+        lines = [f'{local_time(item["time"])} — {"Invalid PIN" if item["action"] == "invalid_pin" else item["action"]} — {item["name"]}' for item in reversed(self.runtime.data["log"][-15:])]
         log = "\n\n".join(lines) or "—"
         return self.async_show_form(step_id="activity", data_schema=vol.Schema({}),
             description_placeholders={"log": log})

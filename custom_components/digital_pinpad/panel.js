@@ -84,6 +84,7 @@
     .event { padding:12px 0;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line); }
     .event:first-child { border-top:0; }
     .event-mark { color:var(--muted); }
+    .event-mark.invalid { color:var(--bad); }
     .event-text { font-size:13px;overflow-wrap:anywhere; }
     .event time { font-size:12px;color:var(--muted);text-align:right; }
     .notice { margin:0 0 18px;padding:12px 15px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:flex;gap:10px;align-items:center; }
@@ -105,7 +106,7 @@
     created:["account-plus-outline","PIN created"], opener_changed:["swap-horizontal","Opener changed"], revoked:["account-remove-outline","PIN revoked"],
     revoked_all:["account-multiple-remove-outline","All PINs revoked"], enabled:["lock-open-check-outline","PIN access enabled"],
     disabled:["lock-outline","PIN access disabled"], opening_requested:["door","Opening requested"],
-    opening_dispatched:["door-open","Opening dispatched"], opening_failed:["alert-circle-outline","Opening failed"]
+    opening_dispatched:["door-open","Opening dispatched"], opening_failed:["alert-circle-outline","Opening failed"], invalid_pin:["alert-circle-outline","Invalid PIN"]
   };
   class DigitalPinpadPanel extends HTMLElement {
     constructor() {
@@ -224,7 +225,7 @@
           <button class="danger" data-action="revoke-all" ${disabled||(!d.guests.length?"disabled":"")}>Revoke all</button></div>
           <div class="list">${d.guests.length?d.guests.map(g=>this._guest(g)).join(""):`<div class="empty">${icon("account-key-outline")}<p>No active PINs. Create a PIN to grant access.</p></div>`}</div></section>
           <section class="card section activity-section"><div class="section-title"><h2>Recent activity</h2></div><div class="activity">
-          ${d.activity.length?d.activity.map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark">${icon(ic)}</span><div class="event-text"><strong>${esc(label)}</strong><p class="muted">${esc(a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):a.openers?.length?" · "+esc(a.openers.map(o=>this._openerName(o)).join(", ")):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">No activity yet.</p>`}</div></section>
+          ${d.activity.length?d.activity.map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark ${a.action==="invalid_pin"?"invalid":""}">${icon(ic)}</span><div class="event-text"><strong>${esc(label)}</strong><p class="muted">${esc(a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):a.openers?.length?" · "+esc(a.openers.map(o=>this._openerName(o)).join(", ")):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">No activity yet.</p>`}</div></section>
          </div><div class="column">
           <section class="card section create-section"><div class="section-title"><h2>Create a PIN</h2></div><form id="create-pin">
           <label>Guest name<input name="name" required maxlength="60" placeholder="e.g. Family" value="${esc(this.draft.name)}" ${disabled}></label>

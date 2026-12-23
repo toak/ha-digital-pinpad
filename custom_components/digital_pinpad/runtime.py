@@ -265,6 +265,17 @@ class DigitalPinpad:
                 return None
             if not eligible(guest, time.time()):
                 self.queue_invalid_pin_notification()
+                # Persist only a generic event. Never record the submitted PIN,
+                # digest, IP address or identity of an expired grant.
+                data = copy.deepcopy(self.data)
+                self.append_log(data, "invalid_pin", "Unknown or inactive PIN")
+                try:
+                    await self.write(data)
+                except Exception:
+                    # Preserve the event in memory if storage is unavailable;
+                    # the authentication result must remain a denial.
+                    self.data = data
+                    _LOGGER.warning("Digital PIN Pad could not persist rejected PIN activity")
                 return None
             targets = resolve_guest_openers(guest, self.openers)
             if not targets:

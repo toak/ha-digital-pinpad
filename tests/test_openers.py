@@ -284,7 +284,12 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({c.kwargs["target"]["entity_id"] for c in sends},
                          {"notify.phone_one","notify.phone_two"})
         self.assertEqual(self.rt.data["guests"][0]["remaining"],2)
-        self.rt.store.async_save.assert_not_awaited()
+        self.assertEqual(self.rt.store.async_save.await_count,2)
+        self.assertEqual([item["action"] for item in self.rt.data["log"]],["invalid_pin","invalid_pin"])
+        for item in self.rt.data["log"]:
+            self.assertEqual(set(item),{"time","name","action"})
+            self.assertEqual(item["name"],"Unknown or inactive PIN")
+            self.assertNotIn("999999",repr(item))
 
     async def test_expired_exhausted_and_known_valid_pin_alert_behaviour(self):
         self.rt.notification_targets=("notify.phone",)
@@ -317,4 +322,25 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.hass.async_create_task=Mock(side_effect=RuntimeError("Scheduler unavailable"))
         with self.assertLogs("custom_components.digital_pinpad.runtime",level="WARNING"):
             self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_invalid_pin_log_independent_of_notification_and_bounded(self):
+        from custom_components.digital_pinpad.const import MAX_LOG
+        self.rt.data["log"]=[{"time":i,"action":"created","name":"Admin"} for i in range(MAX_LOG)]
+        self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.assertEqual(len(self.rt.data["log"]),MAX_LOG)
+        item=self.rt.data["log"][-1]
+        self.assertEqual(item["action"],"invalid_pin")
+        self.assertEqual(item["name"],"Unknown or inactive PIN")
+        self.assertEqual(set(item),{"time","action","name"})
+        saved=self.rt.store.async_save.await_args.args[0]
+        self.assertEqual(saved["log"][-1],item)
+        self.rt.hass.services.async_call.assert_not_awaited()
+        self.assertFalse(self.rt.notification_tasks)
+
+    async def test_invalid_pin_log_storage_failure_still_rejects(self):
+        self.rt.store.async_save.side_effect=OSError("Disk unavailable")
+        with self.assertLogs("custom_components.digital_pinpad.runtime",level="WARNING"):
+            self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.assertEqual(self.rt.data["log"][-1]["action"],"invalid_pin")
         self.rt.hass.services.async_call.assert_not_awaited()

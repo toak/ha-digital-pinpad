@@ -13,7 +13,7 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
 (async()=>{
   const panel=new Panel();
   const data={enabled:true,url:"https://door.example.test:8787",qr:"fake",max_days:30,default_opener:"lock.front",openers:[{id:"lock.front",name:"Front"},{id:"cover.garage",name:"Garage"}],
-    guests:[{id:"id",name:"<script>alert(1)</script>",expires:null,remaining:null,recoverable:true,openers:["lock.front"],opener_configured:true}],activity:[]};
+    guests:[{id:"id",name:"<script>alert(1)</script>",expires:null,remaining:null,recoverable:true,openers:["lock.front"],opener_configured:true}],activity:[{time:1798070400,action:"invalid_pin",name:"Unknown or inactive PIN"}]};
   const calls=[];
   panel._hass={user:{is_admin:true},callWS:async(msg)=>{calls.push(msg);
     if(msg.action==="get")return structuredClone(data);
@@ -29,6 +29,9 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   await panel._load();
   const html=()=>panel.shadowRoot.innerHTML;
   assert.ok(html().includes("Guest access"));
+  assert.ok(html().includes("Invalid PIN"));
+  assert.ok(html().includes("Unknown or inactive PIN"));
+  assert.ok(html().includes('class="event-mark invalid"'));
   assert.ok(html().includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.ok(!html().includes("<script>alert(1)</script>"));
   assert.ok(!html().includes("012345"));

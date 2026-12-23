@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.3.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.3.3** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -16,7 +16,7 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - Requests accepted from private IPv4 source addresses, optionally restricted to one explicitly allowed subnet; no forwarded IP headers.
 - Dedicated port, TLS required, no Home Assistant access tokens in the browser, no CORS, exact host allow-list and matching origin checks.
 - Memory-hard PIN hashing; request limits before PIN verification; no PINs in the audit log.
-- Audit log of guest access commands, not physical door state. Optional automation events.
+- Audit log of guest access commands and checked, rejected PINs, not physical door state. Optional automation events.
 - PIN access is enabled by default for new installations (no PINs exist until you create them). Existing on/off settings are retained. The bell is independent of the PIN access toggle.
 - No geolocation, public website, additional server, cloud dependency, or external frontend assets.
 
@@ -160,7 +160,7 @@ Use the management panel (or the original options dialog if the panel does not l
 4. Print the QR code. Set the optional Wi-Fi name (SSID) in the integration's **Reconfigure** dialog to include it in the sign. The printable page has the heading “Digitales Pinpad”, instructions and a black cut-out frame with rounded corners (80 mm wide). Use your browser's print command, preferably at 100% scale with browser headers and footers disabled. The QR image remains unchanged and contains only the guest URL, not a Wi-Fi password. Guests first join the indicated Wi-Fi, then scan the door URL.
 5. The PIN is invalid after any configured expiry or exhaustion, or immediately when revoked. Doorbell remains available independently.
 
-Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the options dialog). The recent activity list shows up to 50 entries. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the configured openers, bell, Wi-Fi name, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
+Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the options dialog). The recent activity list shows up to 50 entries. Checked PINs rejected as unknown, expired or exhausted are also recorded as **Invalid PIN** with a timestamp and generic description, independently of notification settings. The entered PIN, IP and guest identity are not recorded for these events. Malformed or rate-limited requests and requests made while PIN access is disabled do not create an Invalid PIN entry. Refresh the management panel to see new entries. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the configured openers, bell, Wi-Fi name, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
 
 ### Troubleshooting setup
 

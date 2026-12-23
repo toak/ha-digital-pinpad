@@ -110,3 +110,10 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.set_opener_name.assert_awaited_once_with("lock.front","Haustüre")
         with self.assertRaises(AdminError):
             await self.call("create",name="None",days=0,uses=0,openers=[])
+
+    async def test_rejected_pin_activity_is_admin_only_and_generic(self):
+        self.runtime.data["log"].append({"time":43,"action":"invalid_pin","name":"Unknown or inactive PIN"})
+        result=await self.call("get")
+        self.assertEqual(result["activity"][0],{"time":43,"action":"invalid_pin","name":"Unknown or inactive PIN","opener":None,"openers":[]})
+        with self.assertRaises(AdminError):
+            await admin_operation(self.runtime,{"action":"get"},is_admin=False)
