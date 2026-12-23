@@ -1,0 +1,48 @@
+"""Test real HTTPS transport with an ephemeral, explicitly trusted test CA/cert."""
+import ipaddress
+import pathlib
+import shutil
+import ssl
+import subprocess
+import tempfile
+import unittest
+from aiohttp import web, ClientSession, TCPConnector
+from custom_components.guest_access.security import NetworkSettings
+from custom_components.guest_access.webserver import create_app
+
+@unittest.skipUnless(shutil.which("openssl"), "openssl needed for ephemeral test certificate")
+class TLSTest(unittest.IsolatedAsyncioTestCase):
+    async def test_real_https_request(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key, cert = pathlib.Path(tmp)/"key.pem", pathlib.Path(tmp)/"cert.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                            "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+                            "-keyout", str(key), "-out", str(cert)], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls.load_cert_chain(cert, key)
+            client_tls = ssl.create_default_context(cafile=str(cert))
+            host = "127.0.0.1:8787"
+            origin = f"https://{host}"
+            settings = NetworkSettings("127.0.0.1", 8787,
+                ipaddress.ip_network("127.0.0.0/8"), origin, host)
+            calls = []
+            async def unlock(pin):
+                calls.append(pin)
+                return True
+            async def ring():
+                return True
+            runner = web.AppRunner(create_app(settings, {"index.html":"keypad","style.css":"","app.js":""},unlock,ring))
+            await runner.setup()
+            site = web.TCPSite(runner,"127.0.0.1",0,ssl_context=tls)
+            await site.start()
+            port = runner.addresses[0][1]
+            try:
+                async with ClientSession(connector=TCPConnector(ssl=client_tls)) as session:
+                    response = await session.post(f"https://127.0.0.1:{port}/api/open",
+                        json={"pin":"01234567"}, headers={"Host":host, "Origin":origin})
+                    self.assertEqual(response.status, 200)
+                    self.assertTrue((await response.json())["ok"])
+                    self.assertEqual(calls, ["01234567"])
+            finally:
+                await runner.cleanup()

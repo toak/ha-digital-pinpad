@@ -1,0 +1,91 @@
+{
+  "title": "Guest Access",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Local guest access",
+        "description": "Use a dedicated local HTTPS address and permit only the guest WLAN subnet. The two actions must be different.",
+        "data": {
+          "door": "Door opener (button, lock or script)",
+          "bell": "Doorbell (button or script)",
+          "bind": "Private IPv4 address of HA",
+          "subnet": "Guest WLAN IPv4 subnet (CIDR)",
+          "port": "Separate HTTPS port",
+          "url": "Guest HTTPS URL including port",
+          "certificate": "TLS certificate path",
+          "private_key": "TLS private key path"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Check the local IP, guest subnet, HTTPS URL, port and two distinct entities.",
+      "invalid_certificate": "Cannot load TLS certificate and private key."
+    },
+    "abort": {
+      "single_instance_allowed": "Only one guest access installation is supported."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Guest access",
+        "menu_options": {
+          "add_guest": "Create guest PIN",
+          "revoke_guest": "View / revoke active PINs",
+          "revoke_all": "Revoke all PINs",
+          "enable": "Enable / disable door access",
+          "activity": "Activity log",
+          "url": "URL for QR code"
+        }
+      },
+      "add_guest": {
+        "title": "Create guest PIN",
+        "description": "An eight-digit random PIN will be shown once.",
+        "data": {
+          "name": "Guest name",
+          "hours": "Valid for (hours)",
+          "uses": "Maximum openings"
+        }
+      },
+      "show_pin": {
+        "title": "PIN created",
+        "description": "Guest PIN: **{pin}**\n\nSave it now. It cannot be displayed again."
+      },
+      "revoke_guest": {
+        "title": "Active PINs",
+        "description": "Select a guest and submit only if you want to revoke access.",
+        "data": {
+          "guest": "Guest / expiry / remaining uses"
+        }
+      },
+      "revoke_all": {
+        "title": "Revoke all",
+        "data": {
+          "confirm": "Confirm revoking all guest PINs"
+        }
+      },
+      "enable": {
+        "title": "Door access",
+        "description": "The doorbell remains available even when guest PIN access is disabled.",
+        "data": {
+          "enabled": "Enable PIN access"
+        }
+      },
+      "activity": {
+        "title": "Recent activity",
+        "description": "{log}"
+      },
+      "url": {
+        "title": "Guest page",
+        "description": "Use this HTTPS address to create a permanent QR code: {url}"
+      }
+    },
+    "error": {
+      "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 active guests."
+    },
+    "abort": {
+      "not_running": "The local HTTPS server is not running. Check the HA logs.",
+      "no_guests": "There are no active guest PINs."
+    }
+  }
+}

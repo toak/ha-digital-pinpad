@@ -1,0 +1,91 @@
+{
+  "title": "Guest Access",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lokaler Gästezugang",
+        "description": "Eigener HTTPS-Port, nur für das Gäste-WLAN. Die beiden Aktionen müssen verschieden sein.",
+        "data": {
+          "door": "Türöffner (Button, Schloss oder Script)",
+          "bell": "Klingel (Button oder Script)",
+          "bind": "Private IPv4-Adresse von HA",
+          "subnet": "IPv4-Subnetz des Gäste-WLANs (CIDR)",
+          "port": "Separater HTTPS-Port",
+          "url": "HTTPS-Adresse inklusive Port",
+          "certificate": "Pfad zum TLS-Zertifikat",
+          "private_key": "Pfad zum privaten TLS-Schlüssel"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Bitte IP, Subnetz, HTTPS-Adresse, Port und unterschiedliche Entitäten prüfen.",
+      "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden."
+    },
+    "abort": {
+      "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Gästezugang",
+        "menu_options": {
+          "add_guest": "Gast-PIN erstellen",
+          "revoke_guest": "Aktive Gast-PINs ansehen / widerrufen",
+          "revoke_all": "Alle Gast-PINs widerrufen",
+          "enable": "Türzugang aktivieren / deaktivieren",
+          "activity": "Aktivitätsprotokoll",
+          "url": "Adresse für QR-Code"
+        }
+      },
+      "add_guest": {
+        "title": "Gast-PIN erstellen",
+        "description": "Ein zufälliger achtstelliger PIN wird einmal angezeigt.",
+        "data": {
+          "name": "Name des Gastes",
+          "hours": "Gültig für (Stunden)",
+          "uses": "Maximale Türöffnungen"
+        }
+      },
+      "show_pin": {
+        "title": "PIN erstellt",
+        "description": "Gast-PIN: **{pin}**\n\nJetzt notieren. Der PIN kann nicht erneut angezeigt werden."
+      },
+      "revoke_guest": {
+        "title": "Aktive Gast-PINs",
+        "description": "Gast auswählen und nur bestätigen, wenn du den Zugang widerrufen möchtest.",
+        "data": {
+          "guest": "Gast / Ablauf / verbleibende Nutzungen"
+        }
+      },
+      "revoke_all": {
+        "title": "Alle Gast-PINs widerrufen",
+        "data": {
+          "confirm": "Widerruf aller Gast-PINs bestätigen"
+        }
+      },
+      "enable": {
+        "title": "Türzugang",
+        "description": "Die Klingel bleibt auch bei deaktiviertem PIN-Zugang verfügbar.",
+        "data": {
+          "enabled": "PIN-Zugang aktivieren"
+        }
+      },
+      "activity": {
+        "title": "Letzte Aktivitäten",
+        "description": "{log}"
+      },
+      "url": {
+        "title": "Gäste-Webseite",
+        "description": "Erstelle aus dieser HTTPS-Adresse einen permanenten QR-Code: {url}"
+      }
+    },
+    "error": {
+      "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 aktive Gäste."
+    },
+    "abort": {
+      "not_running": "Der lokale HTTPS-Server läuft nicht. Prüfe das HA-Protokoll.",
+      "no_guests": "Keine aktiven Gast-PINs vorhanden."
+    }
+  }
+}

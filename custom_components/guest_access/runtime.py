@@ -1,0 +1,181 @@
+"""HA lifecycle and guest administration."""
+from __future__ import annotations
+
+import asyncio
+import copy
+import logging
+import secrets
+import ssl
+import time
+from pathlib import Path
+from aiohttp import web
+from homeassistant.helpers.storage import Store
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.exceptions import ConfigEntryNotReady
+
+from .const import DOMAIN, MAX_GUESTS, MAX_LOG, OPEN_DOMAINS, BELL_DOMAINS
+from .security import digest_pin, eligible, match_pin, parse_network, random_pin
+from .webserver import create_app
+
+_LOGGER = logging.getLogger(__name__)
+
+def prepare_files(cert: str, key: str):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert, key)
+    base = Path(__file__).parent / "web"
+    assets = {name: (base / name).read_text(encoding="utf-8")
+              for name in ("index.html", "style.css", "app.js")}
+    return context, assets
+
+class GuestAccess:
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.entry = entry
+        self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}", private=True, atomic_writes=True)
+        self.lock = asyncio.Lock()
+        self.data = None
+        self.runner = None
+        self.closed = False
+        self.stop_listener = None
+
+    async def start(self):
+        try:
+            cfg = self.entry.data
+            self.network = parse_network(cfg["bind"], cfg["port"], cfg["subnet"], cfg["url"])
+            self.data = await self.store.async_load()
+            if self.data is None:
+                self.data = {"salt": secrets.token_hex(32), "enabled": False, "guests": [], "log": []}
+                await self.store.async_save(self.data)
+            # Corrupt/unexpected stored data must not start a door service.
+            if (not isinstance(self.data["enabled"], bool) or
+                len(bytes.fromhex(self.data["salt"])) != 32 or
+                not isinstance(self.data["guests"], list) or not isinstance(self.data["log"], list)):
+                raise ValueError("Invalid storage")
+            context, assets = await self.hass.async_add_executor_job(
+                prepare_files, cfg["certificate"], cfg["private_key"])
+            self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring),
+                                        access_log=None, shutdown_timeout=2)
+            await self.runner.setup()
+            site = web.TCPSite(self.runner, self.network.bind, self.network.port, ssl_context=context)
+            await site.start()
+        except Exception as exc:
+            await self.close()
+            raise ConfigEntryNotReady("Guest Access could not start: check bind IP, port, TLS certificate and storage.") from exc
+        self.stop_listener = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.on_stop)
+
+    async def on_stop(self, _event):
+        await self.close()
+
+    async def close(self):
+        self.closed = True
+        if self.stop_listener:
+            self.stop_listener()
+            self.stop_listener = None
+        if self.runner:
+            runner, self.runner = self.runner, None
+            await runner.cleanup()
+
+    async def write(self, data):
+        await self.store.async_save(data)
+        self.data = data
+
+    def append_log(self, data, action, label):
+        data["log"] = (data["log"] + [{"time": time.time(), "action": action, "name": label}])[-MAX_LOG:]
+
+    async def set_enabled(self, enabled):
+        async with self.lock:
+            data = copy.deepcopy(self.data)
+            data["enabled"] = bool(enabled)
+            self.append_log(data, "enabled" if enabled else "disabled", "Admin")
+            await self.write(data)
+
+    async def create_guest(self, name, hours, uses):
+        if not name.strip() or not 1 <= hours <= 720 or not 1 <= uses <= 500:
+            raise ValueError("Invalid guest settings")
+        async with self.lock:
+            data = copy.deepcopy(self.data)
+            # Expired / exhausted grants are discarded automatically.
+            data["guests"] = [g for g in data["guests"] if eligible(g, time.time())]
+            if len(data["guests"]) >= MAX_GUESTS:
+                raise ValueError("Too many active guests")
+            while True:
+                pin = random_pin()
+                digest = await self.hass.async_add_executor_job(digest_pin, pin, data["salt"])
+                if match_pin(digest, data["guests"]) is None:
+                    break
+            guest = {"id": secrets.token_hex(12), "name": name.strip()[:60],
+                     "digest": digest, "expires": time.time()+hours*3600, "remaining": uses}
+            data["guests"].append(guest)
+            self.append_log(data, "created", guest["name"])
+            await self.write(data)
+            return pin
+
+    async def revoke(self, guest_id):
+        async with self.lock:
+            data = copy.deepcopy(self.data)
+            guest = next((g for g in data["guests"] if g["id"] == guest_id), None)
+            if guest:
+                data["guests"].remove(guest)
+                self.append_log(data, "revoked", guest["name"])
+                await self.write(data)
+
+    async def revoke_all(self):
+        async with self.lock:
+            data = copy.deepcopy(self.data)
+            data["guests"] = []
+            self.append_log(data, "revoked_all", "Admin")
+            await self.write(data)
+
+    async def dispatch(self, entity, domains):
+        domain = entity.split(".", 1)[0]
+        service = domains.get(domain)
+        if self.closed or not service or not self.hass.services.has_service(domain, service):
+            return False
+        state = self.hass.states.get(entity)
+        if state is None or state.state in ("unavailable", "unknown"):
+            return False
+        # The request cannot choose the service, entity or payload.
+        await self.hass.services.async_call(domain, service, {"entity_id": entity}, blocking=True)
+        return True
+
+    async def unlock(self, pin):
+        async with self.lock:
+            if self.closed or not self.data["enabled"]:
+                return False
+            digest = await self.hass.async_add_executor_job(digest_pin, pin, self.data["salt"])
+            guest = match_pin(digest, self.data["guests"])
+            if not eligible(guest, time.time()):
+                return False
+            data = copy.deepcopy(self.data)
+            admitted = next(g for g in data["guests"] if g["id"] == guest["id"])
+            if self.closed or not eligible(admitted, time.time()):
+                return False
+            # Reserve the use before issuing a physical command. No refund on
+            # ambiguous failure: it could have opened despite a service error.
+            admitted["remaining"] -= 1
+            self.append_log(data, "opening_requested", admitted["name"])
+            await self.write(data)
+            ok = False
+            try:
+                ok = await self.dispatch(self.entry.data["door"], OPEN_DOMAINS)
+            except Exception:
+                _LOGGER.warning("Guest Access door action did not return success")
+            final = copy.deepcopy(self.data)
+            self.append_log(final, "opening_dispatched" if ok else "opening_failed", admitted["name"])
+            try:
+                await self.write(final)
+            except Exception:
+                _LOGGER.error("Guest Access could not persist door outcome")
+            self.hass.bus.async_fire(f"{DOMAIN}_opening", {"guest": admitted["name"], "dispatched": ok})
+            return ok
+
+    async def ring(self):
+        if self.closed:
+            return False
+        try:
+            ok = await self.dispatch(self.entry.data["bell"], BELL_DOMAINS)
+        except Exception:
+            ok = False
+        self.hass.bus.async_fire(f"{DOMAIN}_bell", {"dispatched": ok})
+        return ok
