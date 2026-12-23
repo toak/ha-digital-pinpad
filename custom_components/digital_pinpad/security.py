@@ -11,7 +11,9 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from .const import LEGACY_PIN_LENGTH, PIN_LENGTH
+from cryptography.fernet import Fernet, InvalidToken
+
+from .const import LEGACY_PIN_LENGTH, PIN_LENGTH, MAX_VALIDITY_DAYS
 
 PRIVATE_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"
@@ -119,7 +121,7 @@ def random_pin() -> str:
     return f"{secrets.randbelow(10**PIN_LENGTH):0{PIN_LENGTH}d}"
 
 def digest_pin(pin: str, salt_hex: str) -> str:
-    """One memory-hard derivation per login; no raw PIN persisted."""
+    """One memory-hard derivation per login; never compare display ciphertext."""
     return hashlib.scrypt(pin.encode("ascii"), salt=bytes.fromhex(salt_hex),
                           n=2**15, r=8, p=1, maxmem=64*1024*1024).hex()
 
@@ -143,11 +145,29 @@ def allocate_pin(requested_pin: str | None, salt: str, active_guests: list[dict]
         if manual:
             raise DuplicatePinError("PIN already used by an active grant")
 
-def grant_limits(hours: int, uses: int, now: float) -> tuple[float | None, int | None]:
+def encrypt_display_pin(pin: str, key: str) -> str:
+    """Retain a recoverable encrypted copy solely for the admin interface."""
+    if not valid_new_pin(pin):
+        raise InvalidPinError("PIN must be six digits")
+    return Fernet(key.encode("ascii")).encrypt(pin.encode("ascii")).decode("ascii")
+
+
+def decrypt_display_pin(guest: dict, key: str | None) -> str | None:
+    """Legacy hashed-only PINs cannot be recovered; corrupt ciphertext fails closed."""
+    if not key or not guest.get("display_pin"):
+        return None
+    try:
+        pin = Fernet(key.encode("ascii")).decrypt(guest["display_pin"].encode("ascii")).decode("ascii")
+    except (InvalidToken, ValueError, TypeError, AttributeError):
+        return None
+    return pin if valid_new_pin(pin) else None
+
+
+def grant_limits(days: int, uses: int, now: float) -> tuple[float | None, int | None]:
     """Zero explicitly means no time/use limit; store it as JSON null."""
-    if not isinstance(hours, int) or not isinstance(uses, int) or not 0 <= hours <= 720 or not 0 <= uses <= 500:
+    if type(days) is not int or type(uses) is not int or not 0 <= days <= MAX_VALIDITY_DAYS or not 0 <= uses <= 500:
         raise ValueError("Invalid guest limits")
-    return (now + hours * 3600 if hours else None, uses if uses else None)
+    return (now + days * 86400 if days else None, uses if uses else None)
 
 def eligible(guest: dict | None, now: float) -> bool:
     return bool(guest and (guest["expires"] is None or guest["expires"] > now)

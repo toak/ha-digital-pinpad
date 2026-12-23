@@ -52,22 +52,23 @@
           "revoke_all": "Alle Gast-PINs widerrufen",
           "enable": "Türzugang aktivieren / deaktivieren",
           "activity": "Aktivitätsprotokoll",
-          "url": "QR-Code anzeigen / herunterladen"
+          "url": "QR-Code anzeigen / herunterladen",
+          "view_guests": "Gespeicherte Gast-PINs anzeigen"
         }
       },
       "add_guest": {
         "title": "Gast-PIN erstellen",
-        "description": "Wähle einen sechsstelligen PIN oder lasse das Feld leer, um einen zufälligen PIN zu erzeugen. Verwende keine leicht zu erratenden Codes. Setze Stunden und maximale Öffnungen auf 0, wenn du jeweils kein Limit möchtest.",
+        "description": "Wähle einen sechsstelligen PIN oder lasse das Feld leer, um einen zufälligen PIN zu erzeugen. Verwende keine leicht zu erratenden Codes. Setze Tage und maximale Öffnungen auf 0, wenn du jeweils kein Limit möchtest.",
         "data": {
           "name": "Name des Gastes",
-          "hours": "Gültig für (Stunden; 0 = unbegrenzt)",
+          "days": "Gültig für (Tage; 0 = unbegrenzt)",
           "uses": "Maximale Türöffnungen (0 = unbegrenzt)",
           "pin": "Eigener sechsstelliger PIN (optional)"
         }
       },
       "show_pin": {
         "title": "PIN erstellt",
-        "description": "Gast-PIN: **{pin}**\n\nJetzt notieren. Der PIN kann nicht erneut angezeigt werden."
+        "description": "Gast-PIN: **{pin}**\n\nDu kannst diesen PIN später in der Administrationsoberfläche anzeigen."
       },
       "revoke_guest": {
         "title": "Aktive Gast-PINs",
@@ -96,6 +97,17 @@
       "url": {
         "title": "QR-Code für den Gästezugang",
         "description": "Gäste scannen diesen QR-Code im lokalen WLAN. Er enthält nur die URL, keinen PIN.\n\n<ha-qr-code data=\"{url}\" scale=\"6\"></ha-qr-code>\n\n[{url}]({url})\n\n[Druckansicht öffnen]({qr_page}) · [PNG öffnen / herunterladen]({qr_image})"
+      },
+      "view_guests": {
+        "title": "Gast-PIN anzeigen",
+        "description": "Wähle einen aktiven Gast, um den gespeicherten PIN anzuzeigen.",
+        "data": {
+          "guest": "Gast"
+        }
+      },
+      "view_saved_pin": {
+        "title": "Gespeicherter Gast-PIN",
+        "description": "Gast-PIN: **{pin}**"
       }
     },
     "error": {
@@ -105,7 +117,8 @@
     },
     "abort": {
       "not_running": "Der lokale HTTPS-Server läuft nicht. Prüfe das HA-Protokoll.",
-      "no_guests": "Keine aktiven Gast-PINs vorhanden."
+      "no_guests": "Keine aktiven Gast-PINs vorhanden.",
+      "pin_not_recoverable": "Dieser PIN wurde vor der Speicherung abrufbarer PINs erstellt oder kann nicht entschlüsselt werden. Erstelle bei Bedarf einen neuen PIN."
     }
   }
 }

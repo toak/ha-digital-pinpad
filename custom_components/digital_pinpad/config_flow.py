@@ -10,8 +10,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS
-from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError
+from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS
+from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin
 from .runtime import prepare_files
 
 def entity_field(domains):
@@ -110,7 +110,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if self.runtime is None:
             return self.async_abort(reason="not_running")
         return self.async_show_menu(step_id="init", menu_options=[
-            "add_guest", "revoke_guest", "revoke_all", "enable", "activity", "url"
+            "add_guest", "view_guests", "revoke_guest", "revoke_all", "enable", "activity", "url"
         ])
 
     async def async_step_add_guest(self, user_input=None):
@@ -120,7 +120,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             try:
                 self.pin = await self.runtime.create_guest(
-                    user_input["name"], user_input["hours"], user_input["uses"], user_input.get("pin"))
+                    user_input["name"], user_input["days"], user_input["uses"], user_input.get("pin"))
             except InvalidPinError:
                 errors["pin"] = "invalid_pin"
             except DuplicatePinError:
@@ -133,7 +133,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 vol.Required("name"): str,
                 vol.Optional("pin", default=""): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
-                vol.Required("hours", default=24): vol.All(vol.Coerce(int), vol.Range(min=0, max=720)),
+                vol.Required("days", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_VALIDITY_DAYS)),
                 vol.Required("uses", default=20): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
             })
         if user_input is not None:
@@ -147,6 +147,35 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             return self.async_create_entry(title="", data={})
         return self.async_show_form(step_id="show_pin", data_schema=vol.Schema({}),
             description_placeholders={"pin": self.pin})
+
+    async def async_step_view_guests(self, user_input=None):
+        runtime = self.runtime
+        if runtime is None:
+            return self.async_abort(reason="not_running")
+        guests = [g for g in runtime.data["guests"] if eligible(g, time.time())]
+        if not guests:
+            return self.async_abort(reason="no_guests")
+        if user_input is not None:
+            guest = next((g for g in guests if g["id"] == user_input["guest"]), None)
+            if guest is None:
+                return self.async_abort(reason="no_guests")
+            pin = decrypt_display_pin(guest, runtime.data.get("display_key"))
+            if pin is None:
+                return self.async_abort(reason="pin_not_recoverable")
+            return await self.async_step_view_saved_pin(pin=pin)
+        options = [
+            {"value": g["id"], "label": f'{g["name"]} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
+            for g in guests
+        ]
+        return self.async_show_form(step_id="view_guests", data_schema=vol.Schema({
+            vol.Required("guest"): selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN))
+        }))
+
+    async def async_step_view_saved_pin(self, user_input=None, *, pin=None):
+        if user_input is not None or not pin:
+            return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="view_saved_pin", data_schema=vol.Schema({}),
+            description_placeholders={"pin": pin})
 
     async def async_step_revoke_guest(self, user_input=None):
         runtime = self.runtime

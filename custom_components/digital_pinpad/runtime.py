@@ -9,13 +9,14 @@ import ssl
 import time
 from pathlib import Path
 from aiohttp import web
+from cryptography.fernet import Fernet
 from homeassistant.helpers.storage import Store
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import DOMAIN, MAX_GUESTS, MAX_LOG, OPEN_DOMAINS, BELL_DOMAINS
 from .security import (allocate_pin, consume_use, digest_pin, eligible, grant_limits,
-                       match_pin, parse_network)
+                       match_pin, parse_network, encrypt_display_pin)
 from .qr import render_qr_png
 from .webserver import create_app
 
@@ -104,11 +105,11 @@ class DigitalPinpad:
             self.append_log(data, "enabled" if enabled else "disabled", "Admin")
             await self.write(data)
 
-    async def create_guest(self, name, hours, uses, requested_pin=None):
+    async def create_guest(self, name, days, uses, requested_pin=None):
         if not name.strip():
             raise ValueError("Invalid guest settings")
         async with self.lock:
-            expires, remaining = grant_limits(hours, uses, time.time())
+            expires, remaining = grant_limits(days, uses, time.time())
             data = copy.deepcopy(self.data)
             # Expired / exhausted grants are discarded automatically.
             data["guests"] = [g for g in data["guests"] if eligible(g, time.time())]
@@ -116,8 +117,13 @@ class DigitalPinpad:
                 raise ValueError("Too many active guests")
             pin, digest = await self.hass.async_add_executor_job(
                 allocate_pin, requested_pin, data["salt"], data["guests"])
+            # Keep the existing scrypt hash as the authoritative login credential.
+            # The separate encrypted copy is only used by administrator UI.
+            if "display_key" not in data:
+                data["display_key"] = Fernet.generate_key().decode("ascii")
             guest = {"id": secrets.token_hex(12), "name": name.strip()[:60],
-                     "digest": digest, "expires": expires, "remaining": remaining}
+                     "digest": digest, "expires": expires, "remaining": remaining,
+                     "display_pin": encrypt_display_pin(pin, data["display_key"])}
             data["guests"].append(guest)
             self.append_log(data, "created", guest["name"])
             await self.write(data)

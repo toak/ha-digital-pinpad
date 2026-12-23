@@ -52,7 +52,8 @@
           "revoke_all": "Revoke all PINs",
           "enable": "Enable / disable door access",
           "activity": "Activity log",
-          "url": "Show / download QR code"
+          "url": "Show / download QR code",
+          "view_guests": "View saved guest PINs"
         }
       },
       "add_guest": {
@@ -60,14 +61,14 @@
         "description": "Choose a six-digit PIN or leave it blank to generate a random PIN. Avoid easy-to-guess codes. Set validity and maximum openings to 0 for no respective limit.",
         "data": {
           "name": "Guest name",
-          "hours": "Valid for (hours; 0 = no expiry)",
+          "days": "Valid for (days; 0 = no expiry)",
           "uses": "Maximum openings (0 = unlimited)",
           "pin": "Custom six-digit PIN (optional)"
         }
       },
       "show_pin": {
         "title": "PIN created",
-        "description": "Guest PIN: **{pin}**\n\nSave it now. It cannot be displayed again."
+        "description": "Guest PIN: **{pin}**\n\nYou can view this PIN again in the administrator interface."
       },
       "revoke_guest": {
         "title": "Active PINs",
@@ -96,6 +97,17 @@
       "url": {
         "title": "Guest access QR code",
         "description": "Guests scan this QR code while connected to the local Wi-Fi. It contains only the URL, never a PIN.\n\n<ha-qr-code data=\"{url}\" scale=\"6\"></ha-qr-code>\n\n[{url}]({url})\n\n[Open printable page]({qr_page}) · [Open / download PNG]({qr_image})"
+      },
+      "view_guests": {
+        "title": "View guest PIN",
+        "description": "Select an active guest to reveal the saved PIN.",
+        "data": {
+          "guest": "Guest"
+        }
+      },
+      "view_saved_pin": {
+        "title": "Saved guest PIN",
+        "description": "Guest PIN: **{pin}**"
       }
     },
     "error": {
@@ -105,7 +117,8 @@
     },
     "abort": {
       "not_running": "The local HTTPS server is not running. Check the HA logs.",
-      "no_guests": "There are no active guest PINs."
+      "no_guests": "There are no active guest PINs.",
+      "pin_not_recoverable": "This PIN was created before recoverable PIN storage or cannot be decrypted. Create a replacement PIN if needed."
     }
   }
 }

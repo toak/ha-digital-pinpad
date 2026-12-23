@@ -1,7 +1,8 @@
 import time
 import unittest
+from cryptography.fernet import Fernet
 from custom_components.digital_pinpad.security import (
-    allocate_pin, consume_use, detect_local_network, DuplicatePinError, grant_limits,
+    allocate_pin, consume_use, detect_local_network, DuplicatePinError, grant_limits, encrypt_display_pin, decrypt_display_pin,
     InvalidPinError, parse_network, valid_new_pin, valid_pin, random_pin, digest_pin,
     eligible, match_pin, Limiter
 )
@@ -156,15 +157,30 @@ class SecurityTests(unittest.TestCase):
         consume_use(guest)
         self.assertIsNone(guest["remaining"])
         expiry, uses = grant_limits(1, 0, now)
-        self.assertFalse(eligible({"expires": expiry, "remaining": uses}, now+3601))
+        self.assertEqual(expiry, now + 86400)
+        self.assertTrue(eligible({"expires": expiry, "remaining": uses}, now+86399))
+        self.assertFalse(eligible({"expires": expiry, "remaining": uses}, now+86400))
+        self.assertEqual(grant_limits(30, 20, now), (now + 30*86400, 20))
+        # Stored legacy timestamps remain absolute seconds, not durations.
+        self.assertFalse(eligible({"expires": now+3600, "remaining": None}, now+3600))
         expiry, uses = grant_limits(0, 1, now)
         guest = {"expires": expiry, "remaining": uses}
         self.assertTrue(eligible(guest, 10**12))
         consume_use(guest)
         self.assertFalse(eligible(guest, 10**12))
-        for hours, uses in ((-1, 0), (0, -1), (721, 0), (0, 501)):
+        for days, uses in ((-1, 0), (0, -1), (31, 0), (0, 501), (1.5, 0), (True, 0)):
             with self.assertRaises(ValueError):
-                grant_limits(hours, uses, now)
+                grant_limits(days, uses, now)
+
+    def test_recoverable_pin(self):
+        key = Fernet.generate_key().decode("ascii")
+        token = encrypt_display_pin("012345", key)
+        guest = {"display_pin": token, "digest": "legacy_hash"}
+        self.assertNotEqual(token, "012345")
+        self.assertEqual(decrypt_display_pin(guest, key), "012345")
+        self.assertIsNone(decrypt_display_pin(guest, Fernet.generate_key().decode("ascii")))
+        self.assertIsNone(decrypt_display_pin({"digest": "legacy_hash"}, key))
+        self.assertIsNone(decrypt_display_pin({"display_pin": "invalid"}, key))
 
     def test_explicit_aliases_only(self):
         settings = parse_network(None, 8787, None, "https://door.example.net:8787", "homeassistant, HOMEASSISTANT.fritz.box\n192.168.178.21")
