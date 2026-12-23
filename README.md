@@ -61,6 +61,68 @@ A trusted HTTPS certificate is mandatory even on the guest network. The certific
 - If the guest Wi-Fi shares a subnet with other devices, the integration cannot distinguish them. Use a distinct guest VLAN/subnet if you need that separation. IPv6 is intentionally not supported for the guest server.
 - With a blank subnet, private routed networks (including VPNs) may also reach the page. A private IP is not proof of physical proximity. Test from mobile data, and from unauthorized local networks when an explicit subnet is configured, to confirm rejection.
 
+### FRITZ!Box: local HTTPS without an additional DNS server
+
+If you use a FRITZ!Box and guests connect to your normal home Wi-Fi, a domain name pointing to the private IPv4 address of Home Assistant can be used for the PIN pad. You do not need to install an additional DNS server or change the DNS server distributed to your network. The following uses example values; substitute your own domain and IP address.
+
+| Setting | Example |
+|---|---|
+| Home Assistant LAN IPv4 address | `192.168.178.20` |
+| DNS name for the PIN pad | `door.example.net` |
+| Dedicated PIN pad port | `8787` |
+| Guest HTTPS URL | `https://door.example.net:8787` |
+
+#### 1. Reserve the Home Assistant IP address
+
+1. Open the FRITZ!Box administration interface at `http://fritz.box`.
+2. Go to **Home Network → Network** (*Heimnetz → Netzwerk*).
+3. In the network connections list, edit the Home Assistant host.
+4. Enable the option to always assign the same IPv4 address to this network device (*Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen*) and save. This applies when the host uses DHCP.
+
+If you already assign a fixed address on the HA host, keep it stable and avoid conflicts with the DHCP pool. See [FRITZ!Box DHCP reservation instructions](https://fritz.com/en/apps/knowledge-base/fritz-box-7590/201_configuring-the-fritz-box-to-always-assign-the-same-ip-address-to-a-network-device).
+
+#### 2. Configure DNS and the certificate
+
+In the DNS management panel of your domain provider, add an **A record** for the selected PIN pad hostname:
+
+| Record type | Name | Value |
+|---|---|---|
+| A | `door.example.net` | `192.168.178.20` |
+
+Use the host's actual **private LAN IP**, not the router's public IP. DNS records do not specify ports. If the record is published in public DNS, other people can also resolve the name to the private IP, but that does not make your LAN server reachable over the Internet. This approach discloses the internal address; a local-only DNS override is an alternative if you prefer not to publish it. Do not configure conflicting A or AAAA records.
+
+Issue or update a trusted TLS certificate covering the hostname (for example via Let's Encrypt DNS-01 validation) and configure its certificate chain and private-key paths in Digital PIN Pad. DNS validation does not require opening an inbound Internet port. If you reuse an existing HA certificate, verify that it includes the PIN pad hostname as well.
+
+#### 3. Add a DNS rebind protection exception
+
+FRITZ!Box normally filters DNS answers that point back into the home network as a defense against DNS rebinding. Consequently, an online DNS propagation checker may show the correct A record while a phone or browser on the local network cannot resolve it.
+
+1. Open **Home Network → Network → Network Settings** (*Heimnetz → Netzwerk → Netzwerkeinstellungen*).
+2. On newer FRITZ!OS versions, open the advanced network settings (*Erweiterte Netzwerkeinstellungen ändern*).
+3. Locate **DNS Rebind Protection** (*DNS-Rebind-Schutz*). Depending on FRITZ!OS, it may be a tab, a section within **DNS Filter**, or directly on the network settings page.
+4. Add an exception for the exact PIN pad hostname, e.g. `door.example.net`. Enter just the hostname, not a URL, IP address, port, or wildcard.
+5. Apply the change. Follow the FRITZ!Box restart procedure if needed for the change to take effect; restarting temporarily interrupts the network.
+
+Keep DNS rebind protection enabled for every other hostname. See the manufacturer's [private-IP DNS resolution help](https://fritz.com/apps/knowledge-base/FRITZ-Box-4020/663_DNS-Auflosung-privater-IP-Adressen-nicht-moglich) and [DNS rebind protection configuration help](https://fritz.com/apps/knowledge-base/FRITZ-Box-6690-Cable/3565_fritz-box-meldet-der-dns-rebind-schutz-hat-ihre-anfrage-aus-sicherheitsgrunden-abgewiesen).
+
+#### 4. Keep the PIN pad local
+
+Do **not** create an Internet port-forwarding rule, exposed-host setting, public reverse proxy or tunnel for port `8787`. A guest on the home Wi-Fi connects directly to the private HA address. If you configure a subnet restriction in Digital PIN Pad, use the actual LAN subnet (for example `192.168.178.0/24`).
+
+**Important:** FRITZ!Box's separate Wi-Fi guest access (*WLAN-Gastzugang*) normally isolates guest clients from all devices in the home network. The DNS exception does not remove that isolation. This setup works when the visitor is permitted to reach the HA server, e.g. on the normal home Wi-Fi. For an isolated guest network, a router/firewall that supports a narrowly scoped route to the PIN pad port is required. Do not disable guest isolation or expose the PIN pad to the Internet as a workaround. Guests on the normal Wi-Fi may also be able to reach other LAN devices; sharing it is not equivalent to network isolation. See [FRITZ!Box Wi-Fi guest access documentation](https://fritz.com/en/apps/knowledge-base/fritz-box-7590/294_setting-up-wi-fi-guest-access-in-the-fritz-box).
+
+#### 5. Verify the setup
+
+On a computer connected to the intended Wi-Fi, check the DNS response:
+
+```sh
+nslookup door.example.net
+```
+
+It should return the private HA address. If the result is missing, verify the record and FRITZ!Box exception, then reconnect to Wi-Fi or clear the client's DNS cache. Devices using a different DNS resolver, including encrypted DNS profiles, may have independent filtering policies.
+
+Open `https://door.example.net:8787` on the same Wi-Fi and confirm the certificate is trusted. If DNS is correct but the page is unreachable, check the PIN pad listener, firewall, and permitted subnet. A certificate error is a separate issue: verify the hostname is included in the certificate and reload Digital PIN Pad after renewal. Finally, disconnect from Wi-Fi and test from mobile data; the PIN pad must not be reachable from the Internet.
+
 ### Manage guest access
 
 Open **Settings → Devices & services → Digital PIN Pad → Configure** to launch the management panel, or select **Digital PIN Pad** in the sidebar. The direct Home Assistant path is `/digital-pinpad`. To hide the sidebar shortcut, open your HA profile and choose **Change the order and hide items from the sidebar**; use Configure or the direct path whenever you need the panel. This is included in the existing HACS integration and is not a separate Supervisor App. Older HA frontends may open the options menu instead; choose **Open management panel** there.
@@ -82,7 +144,7 @@ Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the opti
 
 If Home Assistant reports that setup failed, check the integration error in Settings → Devices & services or Settings → System → Logs. Version 0.1.3 reports which startup stage failed and includes OS error details for certificate or HTTPS listener failures. Check the bind address, port conflicts and TLS certificate/key files as applicable. Existing network settings can be corrected via **Reconfigure**. The generic custom-integration warning from Home Assistant does not itself indicate a startup failure.
 
-If a public DNS A record points to a private LAN address but fails to resolve inside the LAN, your router may be filtering private-IP DNS answers (DNS rebind protection). For a FRITZ!Box, add an exception for the exact guest hostname under the router's DNS-Rebind-Schutz settings, not for the entire domain, and retain general protection. No WAN port forward is required.
+If public DNS resolves the guest hostname to the correct private address, but the hostname fails to resolve on your Wi-Fi, see [FRITZ!Box: local HTTPS without an additional DNS server](#fritzbox-local-https-without-an-additional-dns-server).
 
 ## Automation events
 - `digital_pinpad_opening` with `guest` and `dispatched` (boolean): issued/failed door command; not a physical confirmation.
