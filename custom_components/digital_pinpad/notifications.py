@@ -27,19 +27,33 @@ def configured_invalid_pin_alerts(config: dict) -> bool:
     return enabled
 
 
-async def send_pin_usage(hass, recipients: tuple[str, ...], guest_name: str, opener_name: str):
+def configured_notification_language(config: dict) -> str:
+    language = config.get("notification_language", "en")
+    if language not in ("de", "en"):
+        raise ValueError("Invalid notification language")
+    return language
+
+
+async def send_pin_usage(hass, recipients: tuple[str, ...], guest_name: str, opener_name: str, language="en"):
     """Report an admitted opening request, not the physical door state."""
+    message = (f"{guest_name} hat einen PIN verwendet, um folgende Öffnung anzufordern: {opener_name}."
+               if language == "de" else f"{guest_name} used a PIN to request opening: {opener_name}.")
+    await _send_notification(hass, recipients, {"title": "Digital PIN Pad", "message": message})
+
+
+async def send_invalid_pin(hass, recipients: tuple[str, ...], language="en"):
     await _send_notification(hass, recipients, {
-        "title": "Digital PIN Pad",
-        "message": f"{guest_name} used a PIN to request opening: {opener_name}.",
+        "title": "Digital PIN Pad – Ungültiger PIN" if language == "de" else "Digital PIN Pad – Invalid PIN",
+        "message": ("Ein ungültiger oder abgelaufener PIN wurde eingegeben."
+                    if language == "de" else "An invalid or expired PIN was entered on the Digital PIN Pad."),
     })
 
 
-async def send_invalid_pin(hass, recipients: tuple[str, ...]):
-    """Report a rejected credential without retaining PIN or guest data."""
+async def send_abuse(hass, recipients: tuple[str, ...], language="en"):
     await _send_notification(hass, recipients, {
-        "title": "Digital PIN Pad – Invalid PIN",
-        "message": "An invalid or expired PIN was entered on the Digital PIN Pad.",
+        "title": "Digital PIN Pad – Sicherheitswarnung" if language == "de" else "Digital PIN Pad – Security alert",
+        "message": ("Mehrere PIN-Versuche wurden abgelehnt. Die Schutzbegrenzung ist aktiv."
+                    if language == "de" else "Repeated PIN attempts were rejected. Protective rate limiting is active."),
     })
 
 

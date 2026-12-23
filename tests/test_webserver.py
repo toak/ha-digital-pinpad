@@ -11,6 +11,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.open_calls = []
         self.selected = []
         self.bell_calls = 0
+        self.status_calls = []
         self.origin = "https://door.example.net:8787"
         self.host = "door.example.net:8787"
         self.net = NetworkSettings("127.0.0.1", 8787, ipaddress.ip_network("127.0.0.0/8"), self.origin, self.host)
@@ -26,11 +27,14 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         async def unlock(token, opener, peer, host):
             self.selected.append((token,opener))
             return {"ok":True,"openers":[]} if token=="A"*43 and opener=="lock.front" else None
+        async def status(token, peer, host):
+            self.status_calls.append((token, peer, host))
+            return [{"id":"cover.garage","name":"Garage","state":"opening","can_open":False}] if token=="A"*43 else None
         async def ring():
             self.bell_calls += 1
             return True
         c = TestClient(TestServer(create_app(net, self.assets, authorize, unlock, ring,
-                                            qr_png=render_qr_png(net.origin), wifi_ssid=wifi_ssid, require_tls=tls)))
+                                            qr_png=render_qr_png(net.origin), wifi_ssid=wifi_ssid, require_tls=tls, status=status)))
         await c.start_server()
         self.addAsyncCleanup(c.close)
         return c
@@ -179,3 +183,16 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status,200)
         self.assertEqual(self.selected,[(data["token"],"lock.front")])
         self.assertEqual(r.headers["Cache-Control"],"no-store")
+
+    async def test_status_is_token_bound_and_read_only(self):
+        for headers in (self.headers(Origin="https://attacker.invalid"), self.headers(Host="other.invalid")):
+            response=await self.client.post("/api/status",json={"token":"A"*43},headers=headers)
+            self.assertEqual(response.status,403)
+        self.assertEqual(self.status_calls,[])
+        result=await self.client.post("/api/status",json={"token":"B"*43},headers=self.headers())
+        self.assertEqual(result.status,403)
+        result=await self.client.post("/api/status",json={"token":"A"*43},headers=self.headers())
+        self.assertEqual(result.status,200)
+        self.assertEqual((await result.json())["openers"][0]["state"],"opening")
+        self.assertEqual(self.selected,[])
+        self.assertEqual(self.open_calls,[])

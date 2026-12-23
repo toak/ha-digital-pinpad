@@ -54,3 +54,11 @@ button:disabled { opacity: .48; cursor: default }
  .qr-page .qr-url { font-size: 9pt; margin: 0; line-height: 1.3 }
  .qr-page nav { display: none }
 }
+.language { display:flex; align-items:center; justify-content:center; gap:8px; margin:9px 0; color:var(--sub); font-size:12px }
+.language select { font:inherit; color:var(--text); background:var(--card); padding:5px 8px; border:1px solid var(--line); border-radius:8px }
+#opener-buttons { display:grid; gap:10px }
+.opener-card { border:1px solid var(--line); border-radius:14px; padding:13px; display:grid; gap:7px; overflow-wrap:anywhere }
+.opener-card strong { font-size:17px }
+.opener-state { font-size:14px; color:var(--sub) }
+.opener-state.moving { color:var(--accent); font-weight:750 }
+.opener-card button { margin:3px 0 0 }

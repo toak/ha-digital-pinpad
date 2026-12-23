@@ -18,11 +18,13 @@
           "wifi_ssid": "WLAN-Name (SSID, optional; für den QR-Code-Ausdruck)",
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
-          "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
+          "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)",
+          "notification_language": "Sprache der Benachrichtigungen"
         },
         "data_description": {
           "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung und optional bei abgelehnten PINs benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren.",
-          "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus."
+          "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus.",
+          "notification_language": "Sprache für PIN- und Sicherheitsmeldungen."
         }
       },
       "reconfigure": {
@@ -41,11 +43,13 @@
           "wifi_ssid": "WLAN-Name (SSID, optional; für den QR-Code-Ausdruck)",
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
-          "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
+          "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)",
+          "notification_language": "Sprache der Benachrichtigungen"
         },
         "data_description": {
           "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung und optional bei abgelehnten PINs benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren.",
-          "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus."
+          "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus.",
+          "notification_language": "Sprache für PIN- und Sicherheitsmeldungen."
         }
       }
     },
@@ -54,7 +58,8 @@
       "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden.",
       "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten.",
       "invalid_notification_targets": "Bitte nur Notify-Entitäten auswählen.",
-      "invalid_notification_setting": "Bitte wähle, ob ungültige PINs gemeldet werden sollen."
+      "invalid_notification_setting": "Bitte wähle, ob ungültige PINs gemeldet werden sollen.",
+      "invalid_notification_language": "Bitte Deutsch oder Englisch wählen."
     },
     "abort": {
       "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt.",
@@ -155,7 +160,7 @@
       }
     },
     "error": {
-      "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 aktive Gäste.",
+      "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 gespeicherte PINs.",
       "invalid_pin": "Der PIN muss aus genau sechs Ziffern bestehen.",
       "duplicate_pin": "Dieser PIN ist bereits für einen aktiven Gast vergeben.",
       "invalid_opener": "Mindestens einen konfigurierten Öffner auswählen.",

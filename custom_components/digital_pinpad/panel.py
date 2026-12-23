@@ -20,7 +20,7 @@ _WS_REGISTERED = f"{DOMAIN}_panel_ws_registered"
 
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/admin",
-    vol.Required("action"): vol.In(("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name")),
+    vol.Required("action"): vol.In(("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name", "edit", "set_paused", "set_state_source", "clear_limits")),
     vol.Optional("guest_id"): str,
     vol.Optional("opener"): str,
     vol.Optional("openers"): [str],
@@ -30,6 +30,9 @@ _WS_REGISTERED = f"{DOMAIN}_panel_ws_registered"
     vol.Optional("uses"): int,
     vol.Optional("enabled"): bool,
     vol.Optional("confirm"): bool,
+    vol.Optional("paused"): bool,
+    vol.Optional("state_source"): str,
+    vol.Optional("schedule"): vol.Any(None, {vol.Required("days"): [int], vol.Required("start"): str, vol.Required("end"): str}),
 })
 @websocket_api.require_admin
 @websocket_api.async_response

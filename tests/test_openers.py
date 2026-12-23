@@ -73,6 +73,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.closed=False
         self.rt.sessions={}
         self.rt.notification_targets=()
+        self.rt.notification_language="en"
         self.rt.notify_invalid_pin=False
         self.rt.notification_tasks=set()
         self.rt.openers=("lock.front","cover.garage")
@@ -142,7 +143,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         await self.rt.set_opener_name("lock.front","Haustüre")
         await self.rt.set_opener_name("cover.garage","Garage")
         auth=await self.rt.authorize("012345","peer","host")
-        self.assertEqual(auth["openers"],[{"id":"lock.front","name":"Haustüre"},{"id":"cover.garage","name":"Garage"}])
+        self.assertEqual(auth["openers"],[{"id":"lock.front","name":"Haustüre","state":"unknown","can_open":True},{"id":"cover.garage","name":"Garage","state":"unknown","can_open":True}])
         self.rt.hass.services.async_call.assert_not_awaited()
         self.assertEqual(self.rt.data["guests"][0]["remaining"],2)
         token=auth["token"]
@@ -151,7 +152,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.hass.services.async_call.assert_not_awaited()
         first=await self.rt.unlock(token,"lock.front","peer","host")
         self.assertTrue(first["ok"])
-        self.assertEqual(first["openers"],[{"id":"cover.garage","name":"Garage"}])
+        self.assertEqual([(o["id"],o["can_open"]) for o in first["openers"]],[("lock.front",False),("cover.garage",True)])
         self.assertIsNone(await self.rt.unlock(token,"lock.front","peer","host"))
         self.assertTrue((await self.rt.unlock(token,"cover.garage","peer","host"))["ok"])
         self.assertEqual(self.rt.data["guests"][0]["remaining"],0)
@@ -344,3 +345,40 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await self.rt.authorize("999999","peer","host"))
         self.assertEqual(self.rt.data["log"][-1]["action"],"invalid_pin")
         self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_edit_pause_and_schedule_invalidate_sessions(self):
+        auth=await self.rt.authorize("012345","peer","host")
+        await self.rt.set_guest_paused("front",True)
+        self.assertIsNone(await self.rt.unlock(auth["token"],"lock.front","peer","host"))
+        self.assertIsNone(await self.rt.authorize("012345","peer","host"))
+        await self.rt.set_guest_paused("front",False)
+        auth=await self.rt.authorize("012345","peer","host")
+        await self.rt.edit_guest("front",{"name":"Edited","pin":"123456","days":0,"uses":1})
+        self.assertIsNone(await self.rt.unlock(auth["token"],"lock.front","peer","host"))
+        self.assertIsNone(await self.rt.authorize("012345","peer","host"))
+        auth=await self.rt.authorize("123456","peer","host")
+        self.assertIsNotNone(auth)
+        # Simulate the access window ending while a selection is open.
+        with patch("custom_components.digital_pinpad.runtime.within_schedule",return_value=False):
+            self.assertIsNone(await self.rt.unlock(auth["token"],"lock.front","peer","host"))
+        self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_status_after_last_use_does_not_allow_new_opening(self):
+        self.rt.data["guests"][1]["remaining"]=1
+        self.rt.hass.states.get.return_value.state="closed"
+        auth=await self.rt.authorize("654321","peer","host")
+        token=auth["token"]
+        self.assertEqual(auth["openers"][0]["state"],"closed")
+        self.assertTrue((await self.rt.unlock(token,"cover.garage","peer","host"))["ok"])
+        self.rt.hass.states.get.return_value.state="opening"
+        self.rt.sessions[token]["expires"]=0
+        self.assertEqual(await self.rt.session_status(token,"peer","host"),
+                         [{"id":"cover.garage","name":"cover.garage","state":"opening","can_open":False}])
+        self.rt.hass.states.get.return_value.state="open"
+        self.assertEqual((await self.rt.session_status(token,"peer","host"))[0]["state"],"open")
+        self.assertIsNone(await self.rt.session_status(token,"wrong","host"))
+        self.assertIsNone(await self.rt.session_status(token,"peer","wrong"))
+        self.assertIsNone(await self.rt.unlock(token,"cover.garage","peer","host"))
+        self.rt.hass.services.async_call.assert_awaited_once()
+        await self.rt.revoke("garage")
+        self.assertIsNone(await self.rt.session_status(token,"peer","host"))

@@ -18,11 +18,13 @@
           "wifi_ssid": "Wi-Fi name (SSID, optional; for QR printout)",
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
-          "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
+          "additional_hosts": "Additional allowed hostnames (optional, comma-separated)",
+          "notification_language": "Notification language"
         },
         "data_description": {
           "notification_targets": "Select notify entities to alert for every opening requested with a valid PIN and optionally for rejected PINs. Leave empty to disable notifications.",
-          "notify_invalid_pin": "Optional: Notify the selected recipients when a checked PIN is rejected. The entered PIN is never included. Requests blocked by the rate limit do not send additional alerts."
+          "notify_invalid_pin": "Optional: Notify the selected recipients when a checked PIN is rejected. The entered PIN is never included. Requests blocked by the rate limit do not send additional alerts.",
+          "notification_language": "Language for PIN and security notifications."
         }
       },
       "reconfigure": {
@@ -41,11 +43,13 @@
           "wifi_ssid": "Wi-Fi name (SSID, optional; for QR printout)",
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
-          "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
+          "additional_hosts": "Additional allowed hostnames (optional, comma-separated)",
+          "notification_language": "Notification language"
         },
         "data_description": {
           "notification_targets": "Select notify entities to alert for every opening requested with a valid PIN and optionally for rejected PINs. Leave empty to disable notifications.",
-          "notify_invalid_pin": "Optional: Notify the selected recipients when a checked PIN is rejected. The entered PIN is never included. Requests blocked by the rate limit do not send additional alerts."
+          "notify_invalid_pin": "Optional: Notify the selected recipients when a checked PIN is rejected. The entered PIN is never included. Requests blocked by the rate limit do not send additional alerts.",
+          "notification_language": "Language for PIN and security notifications."
         }
       }
     },
@@ -54,7 +58,8 @@
       "invalid_certificate": "Cannot load TLS certificate and private key.",
       "invalid_wifi_ssid": "The Wi-Fi name must be printable and no longer than 32 UTF-8 bytes.",
       "invalid_notification_targets": "Select only notify entities.",
-      "invalid_notification_setting": "Choose whether rejected PINs should trigger a notification."
+      "invalid_notification_setting": "Choose whether rejected PINs should trigger a notification.",
+      "invalid_notification_language": "Select English or German."
     },
     "abort": {
       "single_instance_allowed": "Only one guest access installation is supported.",
@@ -155,7 +160,7 @@
       }
     },
     "error": {
-      "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 active guests.",
+      "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 saved PINs.",
       "invalid_pin": "Enter exactly six digits.",
       "duplicate_pin": "This PIN already belongs to an active guest.",
       "invalid_opener": "Select one or more configured openers.",

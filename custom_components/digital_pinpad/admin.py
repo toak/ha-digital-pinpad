@@ -5,6 +5,7 @@ import base64
 import time
 
 from .const import MAX_VALIDITY_DAYS
+from .access import validate_schedule, within_schedule
 from .openers import InvalidOpenerError, GuestNotFoundError, resolve_guest_openers, assigned_openers, validate_assignment
 from .security import DuplicatePinError, InvalidPinError, decrypt_display_pin, eligible, valid_new_pin
 
@@ -35,11 +36,15 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                 "max_days": MAX_VALIDITY_DAYS,
                 "openers": runtime.opener_choices(),
                 "default_opener": runtime.openers[0],
+                "timezone": runtime.timezone,
+                "status_entities": runtime.status_entity_choices(),
                 "guests": [
                     {"id": g["id"], "name": g["name"], "expires": g["expires"],
-                     "remaining": g["remaining"], "recoverable": bool(g.get("display_pin") and data.get("display_key")),
+                     "remaining": g["remaining"], "paused": g.get("paused", False), "schedule": g.get("schedule"),
+                     "active": eligible(g, now) and not g.get("paused", False),
+                     "allowed_now": eligible(g, now) and within_schedule(g, now, runtime.timezone), "recoverable": bool(g.get("display_pin") and data.get("display_key")),
                      "openers": list(assigned_openers(g)), "opener_configured": bool(resolve_guest_openers(g, runtime.openers))}
-                    for g in data["guests"] if eligible(g, now)
+                    for g in data["guests"]
                 ],
                 "activity": [
                     {"time": item["time"], "action": item["action"], "name": item["name"], "opener": item.get("opener"), "openers": item.get("openers", [])}
@@ -49,7 +54,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
     if action == "reveal":
         async with runtime.lock:
             guest = next((g for g in runtime.data["guests"]
-                          if g["id"] == message.get("guest_id") and eligible(g, time.time())), None)
+                          if g["id"] == message.get("guest_id")), None)
             if guest is None:
                 raise AdminError("not_found", "This PIN is no longer active.")
             pin = decrypt_display_pin(guest, runtime.data.get("display_key"))
@@ -69,21 +74,60 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
             raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.")
         try:
             targets = validate_assignment(message.get("openers", [message["opener"]] if "opener" in message else [runtime.openers[0]]), runtime.openers)
+            schedule = validate_schedule(message.get("schedule"))
+            if "schedule" in message:
+                return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets), schedule)}
             return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets))}
         except InvalidOpenerError as exc:
             raise AdminError("invalid_opener", "Select one or more configured openers.") from exc
         except InvalidPinError as exc:
             raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.") from exc
         except DuplicatePinError as exc:
-            raise AdminError("duplicate_pin", "This PIN already belongs to an active guest.") from exc
+            raise AdminError("duplicate_pin", "This PIN already belongs to a saved guest.") from exc
         except ValueError as exc:
-            raise AdminError("invalid_guest", "Check guest details and the maximum of 50 active PINs.") from exc
+            raise AdminError("invalid_guest", "Check guest details and the maximum of 50 saved PINs.") from exc
+    if action in ("edit", "set_paused"):
+        if message.get("confirm") is not True:
+            raise AdminError("confirmation_required", "Confirm changing this PIN.")
+        guest_id = message.get("guest_id")
+        if not isinstance(guest_id, str) or not guest_id:
+            raise AdminError("invalid_guest", "Select a guest.")
+        try:
+            if action == "set_paused":
+                await runtime.set_guest_paused(guest_id, message.get("paused"))
+            else:
+                changes = {key: message[key] for key in ("name", "pin", "days", "uses", "schedule", "openers") if key in message}
+                if "pin" in changes and (not isinstance(changes["pin"], str) or (changes["pin"] and not valid_new_pin(changes["pin"]))):
+                    raise InvalidPinError("Invalid PIN")
+                await runtime.edit_guest(guest_id, changes)
+        except GuestNotFoundError as exc:
+            raise AdminError("not_found", "This PIN does not exist.") from exc
+        except InvalidOpenerError as exc:
+            raise AdminError("invalid_opener", "Select one or more configured openers.") from exc
+        except InvalidPinError as exc:
+            raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.") from exc
+        except DuplicatePinError as exc:
+            raise AdminError("duplicate_pin", "This PIN already belongs to a saved guest.") from exc
+        except ValueError as exc:
+            raise AdminError("invalid_guest", "Check guest details, validity and schedule.") from exc
+        return {}
+    if action == "set_state_source":
+        try:
+            await runtime.set_state_source(message.get("opener"), message.get("state_source"))
+        except (ValueError, InvalidOpenerError) as exc:
+            raise AdminError("invalid_setting", "Select an existing status entity.") from exc
+        return {}
+    if action == "clear_limits":
+        if message.get("confirm") is not True:
+            raise AdminError("confirmation_required", "Confirm clearing persistent attempt limits.")
+        await runtime.clear_failed_checks()
+        return {}
     if action == "set_openers":
         if message.get("confirm") is not True:
             raise AdminError("confirmation_required", "Confirm changing this PIN's openers.")
         guest_id = message.get("guest_id")
         if not isinstance(guest_id, str) or not guest_id:
-            raise AdminError("invalid_guest", "Select an active guest.")
+            raise AdminError("invalid_guest", "Select a saved guest.")
         try:
             targets = validate_assignment(message.get("openers"), runtime.openers)
             await runtime.set_guest_openers(guest_id, list(targets))
@@ -103,7 +147,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
     if action == "revoke":
         guest_id = message.get("guest_id")
         if not isinstance(guest_id, str) or not guest_id:
-            raise AdminError("invalid_guest", "Select an active guest.")
+            raise AdminError("invalid_guest", "Select a saved guest.")
         await runtime.revoke(guest_id)
         return {}
     if action == "revoke_all":

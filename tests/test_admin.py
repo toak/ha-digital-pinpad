@@ -16,7 +16,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         key = Fernet.generate_key().decode("ascii")
         self.runtime = SimpleNamespace(
             closed=False, lock=asyncio.Lock(), network=SimpleNamespace(origin="https://door.example.test:8787"),
-            qr_png=b"fake image",
+            qr_png=b"fake image", timezone="Europe/Vienna", status_entity_choices=lambda: [],
             openers=("lock.front", "cover.garage"),
             opener_choices=lambda: [{"id": "lock.front", "name": "Front door"}, {"id": "cover.garage", "name": "Garage"}],
             data={"enabled": True, "salt": "SECRET", "display_key": key, "guests": [
@@ -33,7 +33,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         return await admin_operation(self.runtime, {"action": action, **kwargs}, is_admin=True)
 
     async def test_non_admin_cannot_read_or_mutate(self):
-        for action in ("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name"):
+        for action in ("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name", "edit", "set_paused", "set_state_source", "clear_limits"):
             with self.assertRaises(AdminError) as error:
                 await admin_operation(self.runtime, {"action": action}, is_admin=False)
             self.assertEqual(error.exception.code, "unauthorized")
@@ -43,17 +43,19 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.set_enabled.assert_not_awaited()
         self.runtime.set_guest_openers.assert_not_awaited()
 
-    async def test_list_has_no_secrets_and_omits_expired(self):
+    async def test_list_has_no_secrets_and_retains_expired(self):
         result = await self.call("get")
-        self.assertEqual([x["id"] for x in result["guests"]], ["active", "legacy"])
+        self.assertEqual([x["id"] for x in result["guests"]], ["active", "legacy", "expired"])
+        self.assertFalse(result["guests"][2]["active"])
         self.assertTrue(result["guests"][0]["recoverable"])
         self.assertFalse(result["guests"][1]["recoverable"])
         for secret in ("display_key", "display_pin", "digest", "salt", "012345", "DO NOT RETURN", "SECRET"):
             self.assertNotIn(secret, str(result))
 
-    async def test_reveal_requires_active_recoverable_pin(self):
+    async def test_reveal_requires_saved_recoverable_pin(self):
         self.assertEqual(await self.call("reveal", guest_id="active"), {"pin": "012345"})
-        for id, code in (("legacy", "not_recoverable"), ("expired", "not_found"), ("missing", "not_found")):
+        self.assertEqual(await self.call("reveal", guest_id="expired"), {"pin": "987654"})
+        for id, code in (("legacy", "not_recoverable"), ("missing", "not_found")):
             with self.assertRaises(AdminError) as error:
                 await self.call("reveal", guest_id=id)
             self.assertEqual(error.exception.code, code)
