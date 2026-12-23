@@ -4,10 +4,6 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 
 > **Experimental 0.1.1** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
-## Upgrading from this project's old name
-
-Version 0.1.1 renames this project from Guest Access to Digital PIN Pad and uses its own distinct Home Assistant domain, `digital_pinpad`. If you installed version 0.1.0 of this project, disable its PIN access, remove that integration entry and remove its old HACS installation before installing this version. Set up the new integration, recreate guest PINs and update event-based automations to use the new event names below. Existing PINs are not migrated between domains. Do not remove any unrelated integration named Guest Access.
-
 ## Features
 - Permanent guest URL for a printed QR code; eight-digit random guest PINs.
 - Configuration and administration from the Home Assistant integration's Configure menu.
