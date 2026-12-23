@@ -12,6 +12,7 @@
           "subnet": "Allowed private IPv4 subnet (optional)",
           "port": "Separate HTTPS port",
           "url": "Guest HTTPS URL including port",
+          "wifi_ssid": "Wi-Fi name (SSID, optional; for QR printout)",
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
           "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
@@ -27,6 +28,7 @@
           "subnet": "Allowed private IPv4 subnet (optional)",
           "port": "Separate HTTPS port",
           "url": "Guest HTTPS URL including port",
+          "wifi_ssid": "Wi-Fi name (SSID, optional; for QR printout)",
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
           "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
@@ -35,7 +37,8 @@
     },
     "error": {
       "invalid_settings": "Check the private IP, allowed subnet, HTTPS URL, port and two distinct entities.",
-      "invalid_certificate": "Cannot load TLS certificate and private key."
+      "invalid_certificate": "Cannot load TLS certificate and private key.",
+      "invalid_wifi_ssid": "The Wi-Fi name must be printable and no longer than 32 UTF-8 bytes."
     },
     "abort": {
       "single_instance_allowed": "Only one guest access installation is supported.",

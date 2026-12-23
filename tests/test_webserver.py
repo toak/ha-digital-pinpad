@@ -1,5 +1,6 @@
 import ipaddress
 import unittest
+from pathlib import Path
 from aiohttp.test_utils import TestClient, TestServer
 from custom_components.digital_pinpad.security import NetworkSettings, parse_network
 from custom_components.digital_pinpad.qr import render_qr_png
@@ -15,7 +16,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assets = {"index.html":"keypad", "style.css":"", "app.js":""}
         self.client = await self.make_client(self.net)
 
-    async def make_client(self, net, tls=False):
+    async def make_client(self, net, tls=False, wifi_ssid=""):
         async def unlock(pin):
             self.open_calls.append(pin)
             return pin in ("012345", "01234567")
@@ -23,7 +24,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.bell_calls += 1
             return True
         c = TestClient(TestServer(create_app(net, self.assets, unlock, ring,
-                                            qr_png=render_qr_png(net.origin), require_tls=tls)))
+                                            qr_png=render_qr_png(net.origin), wifi_ssid=wifi_ssid, require_tls=tls)))
         await c.start_server()
         self.addAsyncCleanup(c.close)
         return c
@@ -120,6 +121,29 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 404)
         response = await self.client.post("/api/digital_pinpad/admin", json={"action": "get"}, headers=self.headers())
         self.assertEqual(response.status, 404)
+
+    async def test_qr_printout_with_optional_wifi_name(self):
+        response = await self.client.get("/qr", headers=self.headers())
+        html = await response.text()
+        self.assertIn("<h1>Digitales Pinpad</h1>", html)
+        self.assertIn('class="qr-sign"', html)
+        self.assertIn("Mit dem WLAN verbinden und QR-Code scannen.", html)
+        self.assertNotIn('class="wifi-name"', html)
+        c = await self.make_client(self.net, wifi_ssid='Gäste & <WLAN>')
+        response = await c.get("/qr", headers=self.headers())
+        html = await response.text()
+        self.assertIn('Mit dem WLAN: <strong class="wifi-name">Gäste &amp; &lt;WLAN&gt;</strong> verbinden und QR-Code scannen.', html)
+        self.assertNotIn("<WLAN>", html)
+        self.assertEqual(await (await c.get("/qr.png", headers=self.headers())).read(), render_qr_png(self.origin))
+
+    def test_print_style_has_cutout_frame(self):
+        css = (Path(__file__).parent.parent / "custom_components/digital_pinpad/web/style.css").read_text()
+        print_css = css.split("@media print", 1)[1]
+        self.assertIn("width: 100mm", print_css)
+        self.assertIn("border: .6mm solid black", print_css)
+        self.assertIn("border-radius: 0", print_css)
+        self.assertIn("break-inside: avoid", print_css)
+        self.assertIn(".qr-page nav { display: none }", print_css)
 
     async def test_qr_page_and_image_read_only(self):
         response = await self.client.get("/qr", headers=self.headers())

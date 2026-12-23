@@ -1,7 +1,7 @@
 """Constants."""
 DOMAIN = "digital_pinpad"
 PANEL_PATH = "digital-pinpad"
-PANEL_VERSION = "0.1.8"
+PANEL_VERSION = "0.1.9"
 PIN_LENGTH = 6
 LEGACY_PIN_LENGTH = 8
 MAX_GUESTS = 50

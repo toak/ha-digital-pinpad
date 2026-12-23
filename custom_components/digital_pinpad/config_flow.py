@@ -11,7 +11,7 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS, PANEL_PATH
-from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin
+from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin, valid_wifi_ssid
 from .runtime import prepare_files
 
 def entity_field(domains):
@@ -25,6 +25,7 @@ def setup_schema():
         vol.Optional("subnet", default=""): str,
         vol.Required("port", default=DEFAULT_PORT): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Required("url"): str,
+        vol.Optional("wifi_ssid", default=""): str,
         vol.Optional("additional_hosts", default=""): str,
         vol.Required("certificate", default="/ssl/fullchain.pem"): str,
         vol.Required("private_key", default="/ssl/privkey.pem"): str,
@@ -54,6 +55,9 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 raise ValueError("Invalid target")
         except (TypeError, ValueError):
             return {"base": "invalid_settings"}
+        wifi_ssid = user_input.get("wifi_ssid") or ""
+        if not valid_wifi_ssid(wifi_ssid):
+            return {"wifi_ssid": "invalid_wifi_ssid"}
         try:
             await self.hass.async_add_executor_job(prepare_files, user_input["certificate"], user_input["private_key"])
         except (OSError, ValueError):
@@ -63,6 +67,7 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         user_input["bind"] = settings.bind
         user_input["subnet"] = str(settings.network) if settings.network is not None else ""
         user_input["additional_hosts"] = user_input.get("additional_hosts") or ""
+        user_input["wifi_ssid"] = wifi_ssid
         return {}
 
     async def async_step_user(self, user_input=None):

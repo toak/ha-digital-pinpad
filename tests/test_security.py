@@ -3,7 +3,7 @@ import unittest
 from cryptography.fernet import Fernet
 from custom_components.digital_pinpad.security import (
     allocate_pin, consume_use, detect_local_network, DuplicatePinError, grant_limits, encrypt_display_pin, decrypt_display_pin,
-    InvalidPinError, parse_network, valid_new_pin, valid_pin, random_pin, digest_pin,
+    InvalidPinError, parse_network, valid_new_pin, valid_pin, valid_wifi_ssid, random_pin, digest_pin,
     eligible, match_pin, Limiter
 )
 
@@ -106,6 +106,14 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(settings.bind, "192.168.178.21")
         self.assertTrue(settings.allows("10.1.2.3"))
         self.assertFalse(settings.allows("8.8.8.8"))
+
+    def test_optional_wifi_name(self):
+        for value in ("", "Home WiFi", "WLAN & Gäste", "x"*32, "ä"*16, 'Guest <WiFi>'):
+            with self.subTest(value=value):
+                self.assertTrue(valid_wifi_ssid(value))
+        for value in (None, 42, "a"*33, "ä"*17, "Guest\nWiFi", "Guest\x00WiFi"):
+            with self.subTest(value=value):
+                self.assertFalse(valid_wifi_ssid(value))
 
     def test_pin_validity_and_hash(self):
         pin = random_pin()

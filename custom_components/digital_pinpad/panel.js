@@ -215,7 +215,7 @@
           <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/">${icon("open-in-new")}Open</a></div>
           <p class="muted" style="font-size:12px;margin-top:14px;text-align:center">Guests must join your local Wi-Fi before scanning.</p></section>
           <section class="card section settings-section"><div class="section-title"><h2>Settings</h2></div>
-          <p class="muted" style="font-size:13px;margin-bottom:12px">Change the door opener, bell or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.</p>
+          <p class="muted" style="font-size:13px;margin-bottom:12px">Change the door opener, bell, Wi-Fi name or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.</p>
           <a class="button" href="/config/integrations">Integration settings ${icon("chevron-right")}</a></section>
          </div></div>`;
       this.shadowRoot.innerHTML=`<style>${styles}</style>${head}<main>${message}${content}</main>`;

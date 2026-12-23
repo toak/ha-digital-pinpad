@@ -23,6 +23,7 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
                unlock: Callable[[str], Awaitable[bool]],
                ring: Callable[[], Awaitable[bool]], *,
                qr_png: bytes,
+               wifi_ssid: str = "",
                require_tls: bool = True) -> web.Application:
     attempts = Limiter(individual=6, total=18, window=300)
     # Bell spam must never consume the PIN limiter.
@@ -64,11 +65,17 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
 
     async def qr_page(_: web.Request) -> web.Response:
         url = escape(settings.origin, quote=True)
+        instruction = (
+            f'Mit dem WLAN: <strong class="wifi-name">{escape(wifi_ssid, quote=True)}</strong> verbinden und QR-Code scannen.'
+            if wifi_ssid else "Mit dem WLAN verbinden und QR-Code scannen."
+        )
         return web.Response(content_type="text/html", text=f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Digital PIN Pad – QR-Code</title><link rel="stylesheet" href="/style.css"></head>
-<body class="qr-page"><main><h1>Haustüre</h1><p>Mit dem WLAN verbinden und QR-Code scannen.</p>
+<title>Digitales Pinpad – QR-Code</title><link rel="stylesheet" href="/style.css"></head>
+<body class="qr-page"><main><section class="qr-sign" aria-label="Druckvorlage">
+<h1>Digitales Pinpad</h1><p class="qr-instructions">{instruction}</p>
 <img src="/qr.png" alt="QR-Code für {url}"><p class="qr-url">{url}</p>
+</section>
 <nav><a href="/qr.png" download="digital-pinpad-qr.png">QR-Code herunterladen</a>
 <a href="/">PIN Pad öffnen</a></nav></main></body></html>""")
 

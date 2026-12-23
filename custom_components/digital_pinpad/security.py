@@ -102,6 +102,18 @@ def parse_network(bind: str | None, port: int, subnet: str | None, url: str,
         aliases.add(f"{alias}:{port}")
     return NetworkSettings(str(addr), port, net, f"https://{host}", host, frozenset(aliases))
 
+def valid_wifi_ssid(value: object) -> bool:
+    """Optional printable Wi-Fi name, limited to 32 UTF-8 bytes."""
+    if not isinstance(value, str):
+        return False
+    if not value:
+        return True
+    try:
+        return value.isprintable() and len(value.encode("utf-8")) <= 32
+    except UnicodeError:
+        return False
+
+
 def valid_pin(value: object) -> bool:
     """Accept current PINs and existing eight-digit grants for compatibility."""
     return isinstance(value, str) and re.fullmatch(

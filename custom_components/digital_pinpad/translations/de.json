@@ -12,6 +12,7 @@
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
           "url": "HTTPS-Adresse inklusive Port",
+          "wifi_ssid": "WLAN-Name (SSID, optional; für den QR-Code-Ausdruck)",
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
@@ -27,6 +28,7 @@
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
           "url": "HTTPS-Adresse inklusive Port",
+          "wifi_ssid": "WLAN-Name (SSID, optional; für den QR-Code-Ausdruck)",
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
@@ -35,7 +37,8 @@
     },
     "error": {
       "invalid_settings": "Bitte private IP, erlaubtes Subnetz, HTTPS-Adresse, Port und unterschiedliche Entitäten prüfen.",
-      "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden."
+      "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden.",
+      "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten."
     },
     "abort": {
       "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt.",

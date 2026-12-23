@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.8** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.1.9** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -38,6 +38,7 @@ If HACS installation is unavailable, copy the folder `custom_components/digital_
 | Allowed private IPv4 subnet (optional) | Blank (default; any private IPv4 source) |
 | HTTPS port | `8787` |
 | Guest URL | `https://door.example.net:8787` |
+| Wi-Fi name (SSID, optional) | `Guest WiFi` (printed as an instruction; no password) |
 | Additional allowed hostnames (optional) | `door2.example.net`, or leave blank |
 | Certificate chain | `/ssl/fullchain.pem` |
 | Private key | `/ssl/privkey.pem` |
@@ -135,10 +136,10 @@ Use the management panel (or the original options dialog if the panel does not l
 1. **Create guest PIN**: choose a name and a personal six-digit PIN (including leading zeros), or leave the PIN blank for a random one. Avoid obvious codes. Choose duration and opening limit; 0 days means no expiry, and 0 openings means unlimited. Use both zeros for a PIN that remains valid until revoked. The PIN can be retrieved through the administrator interface. Previously created, hashed-only PINs cannot be retrieved. Active duplicate PINs are rejected.
 2. **Enable / disable door access**: check or change whether PIN access is enabled. New installations are enabled by default; no one can open the door before an administrator creates a valid PIN.
 3. **Show / download QR code**: the QR code for your configured HTTPS URL is displayed in Home Assistant. Open the printable page or download the PNG. The QR code is just the HTTPS address, never a secret PIN. The printable page is also available at `/qr`, with the image at `/qr.png`, on the local PIN pad server. Both routes use the same network, TLS and host restrictions as the PIN pad. No external QR service is contacted.
-4. Print the QR code. Guests first join guest Wi-Fi (optionally print a separate Wi-Fi QR), then scan the door URL. They see the keypad and doorbell button.
+4. Print the QR code. Set the optional Wi-Fi name (SSID) in the integration's **Reconfigure** dialog to include it in the sign. The printable page has the heading “Digitales Pinpad”, instructions and a black rectangular cut-out frame (100 mm wide). Use your browser's print command, preferably at 100% scale with browser headers and footers disabled. The QR image remains unchanged and contains only the guest URL, not a Wi-Fi password. Guests first join the indicated Wi-Fi, then scan the door URL.
 5. The PIN is invalid after any configured expiry or exhaustion, or immediately when revoked. Doorbell remains available independently.
 
-Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the options dialog). The recent activity list shows up to 50 entries. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the door opener, bell, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
+Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the options dialog). The recent activity list shows up to 50 entries. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. To change the door opener, bell, Wi-Fi name, network or TLS settings, open the integration entry’s three-dot menu and select **Reconfigure**. Current settings are prefilled and detected network values are shown for reference. Review any changes before saving; the existing entry and PINs are retained. Removing the integration stops the server and deletes its local credentials.
 
 ### Troubleshooting setup
 

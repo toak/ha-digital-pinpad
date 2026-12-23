@@ -65,7 +65,8 @@ class DigitalPinpad:
             qr_png = await self.hass.async_add_executor_job(render_qr_png, self.network.origin)
             self.qr_png = qr_png
             stage = f"starting HTTPS listener on {self.network.bind}:{self.network.port}"
-            self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring, qr_png=qr_png),
+            self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring, qr_png=qr_png,
+                                                                        wifi_ssid=cfg.get("wifi_ssid") or ""),
                                         access_log=None, shutdown_timeout=2)
             await self.runner.setup()
             site = web.TCPSite(self.runner, self.network.bind, self.network.port, ssl_context=context)
