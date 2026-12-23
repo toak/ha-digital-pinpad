@@ -5,7 +5,7 @@ import base64
 import time
 
 from .const import MAX_VALIDITY_DAYS
-from .openers import InvalidOpenerError, GuestNotFoundError, resolve_guest_opener
+from .openers import InvalidOpenerError, GuestNotFoundError, resolve_guest_openers, assigned_openers, validate_assignment
 from .security import DuplicatePinError, InvalidPinError, decrypt_display_pin, eligible, valid_new_pin
 
 
@@ -38,11 +38,11 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                 "guests": [
                     {"id": g["id"], "name": g["name"], "expires": g["expires"],
                      "remaining": g["remaining"], "recoverable": bool(g.get("display_pin") and data.get("display_key")),
-                     "opener": g.get("opener"), "opener_configured": resolve_guest_opener(g, runtime.openers) is not None}
+                     "openers": list(assigned_openers(g)), "opener_configured": bool(resolve_guest_openers(g, runtime.openers))}
                     for g in data["guests"] if eligible(g, now)
                 ],
                 "activity": [
-                    {"time": item["time"], "action": item["action"], "name": item["name"], "opener": item.get("opener")}
+                    {"time": item["time"], "action": item["action"], "name": item["name"], "opener": item.get("opener"), "openers": item.get("openers", [])}
                     for item in reversed(data["log"][-50:])
                 ],
             }
@@ -67,33 +67,38 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
             raise AdminError("invalid_guest", "Check the validity and maximum openings.")
         if not isinstance(pin, str) or (pin and not valid_new_pin(pin)):
             raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.")
-        opener = message.get("opener", runtime.openers[0])
-        if opener not in runtime.openers:
-            raise AdminError("invalid_opener", "Select a configured opener.")
         try:
-            return {"pin": await runtime.create_guest(name, days, uses, pin, opener)}
+            targets = validate_assignment(message.get("openers", [message["opener"]] if "opener" in message else [runtime.openers[0]]), runtime.openers)
+            return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets))}
         except InvalidOpenerError as exc:
-            raise AdminError("invalid_opener", "Select a configured opener.") from exc
+            raise AdminError("invalid_opener", "Select one or more configured openers.") from exc
         except InvalidPinError as exc:
             raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.") from exc
         except DuplicatePinError as exc:
             raise AdminError("duplicate_pin", "This PIN already belongs to an active guest.") from exc
         except ValueError as exc:
             raise AdminError("invalid_guest", "Check guest details and the maximum of 50 active PINs.") from exc
-    if action == "set_opener":
+    if action == "set_openers":
         if message.get("confirm") is not True:
-            raise AdminError("confirmation_required", "Confirm changing this PIN's opener.")
-        guest_id, opener = message.get("guest_id"), message.get("opener")
+            raise AdminError("confirmation_required", "Confirm changing this PIN's openers.")
+        guest_id = message.get("guest_id")
         if not isinstance(guest_id, str) or not guest_id:
             raise AdminError("invalid_guest", "Select an active guest.")
-        if opener not in runtime.openers:
-            raise AdminError("invalid_opener", "Select a configured opener.")
         try:
-            await runtime.set_guest_opener(guest_id, opener)
+            targets = validate_assignment(message.get("openers"), runtime.openers)
+            await runtime.set_guest_openers(guest_id, list(targets))
         except InvalidOpenerError as exc:
-            raise AdminError("invalid_opener", "Select a configured opener.") from exc
+            raise AdminError("invalid_opener", "Select one or more configured openers.") from exc
         except GuestNotFoundError as exc:
             raise AdminError("not_found", "This PIN is no longer active.") from exc
+        return {}
+    if action == "set_opener_name":
+        try:
+            await runtime.set_opener_name(message.get("opener"), message.get("name"))
+        except InvalidOpenerError as exc:
+            raise AdminError("invalid_opener", "Select a configured opener.") from exc
+        except ValueError as exc:
+            raise AdminError("invalid_name", "Enter a display name of up to 80 characters.") from exc
         return {}
     if action == "revoke":
         guest_id = message.get("guest_id")

@@ -28,12 +28,14 @@ class TLSTest(unittest.IsolatedAsyncioTestCase):
             settings = NetworkSettings("127.0.0.1", 8787,
                 ipaddress.ip_network("127.0.0.0/8"), origin, host)
             calls = []
-            async def unlock(pin):
+            async def authorize(pin, peer, host):
                 calls.append(pin)
-                return True
+                return {"token":"A"*43,"expires_in":60,"openers":[{"id":"lock.front","name":"Door"}]}
+            async def unlock(token, opener, peer, host):
+                return {"ok":True,"openers":[]}
             async def ring():
                 return True
-            runner = web.AppRunner(create_app(settings, {"index.html":"keypad","style.css":"","app.js":""},unlock,ring,
+            runner = web.AppRunner(create_app(settings, {"index.html":"keypad","style.css":"","app.js":""},authorize,unlock,ring,
                                               qr_png=render_qr_png(origin)))
             await runner.setup()
             site = web.TCPSite(runner,"127.0.0.1",0,ssl_context=tls)
@@ -41,7 +43,7 @@ class TLSTest(unittest.IsolatedAsyncioTestCase):
             port = runner.addresses[0][1]
             try:
                 async with ClientSession(connector=TCPConnector(ssl=client_tls)) as session:
-                    response = await session.post(f"https://127.0.0.1:{port}/api/open",
+                    response = await session.post(f"https://127.0.0.1:{port}/api/check",
                         json={"pin":"01234567"}, headers={"Host":host, "Origin":origin})
                     self.assertEqual(response.status, 200)
                     self.assertTrue((await response.json())["ok"])

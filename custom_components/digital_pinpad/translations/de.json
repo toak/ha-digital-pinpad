@@ -60,7 +60,8 @@
           "activity": "Aktivitätsprotokoll",
           "url": "QR-Code anzeigen / herunterladen",
           "view_guests": "Gespeicherte Gast-PINs anzeigen",
-          "change_opener": "Öffner eines Gast-PINs ändern"
+          "change_opener": "Öffner eines PINs ändern",
+          "opener_name": "Anzeigenamen der Öffner ändern"
         }
       },
       "add_guest": {
@@ -68,10 +69,10 @@
         "description": "Wähle einen sechsstelligen PIN oder lasse das Feld leer, um einen zufälligen PIN zu erzeugen. Verwende keine leicht zu erratenden Codes. Setze Tage und maximale Öffnungen auf 0, wenn du jeweils kein Limit möchtest.",
         "data": {
           "name": "Name des Gastes",
-          "opener": "Öffner",
           "days": "Gültig für (Tage; 0 = unbegrenzt)",
           "uses": "Maximale Türöffnungen (0 = unbegrenzt)",
-          "pin": "Eigener sechsstelliger PIN (optional)"
+          "pin": "Eigener sechsstelliger PIN (optional)",
+          "openers": "Erlaubte Öffner"
         }
       },
       "show_pin": {
@@ -123,11 +124,19 @@
       },
       "change_opener": {
         "title": "Öffner ändern",
-        "description": "Alle Personen, die diesen PIN kennen, können danach den neu ausgewählten Öffner auslösen.",
+        "description": "Alle ausgewählten Öffner werden für diesen PIN freigegeben.",
         "data": {
           "guest": "Gast",
-          "opener": "Neuer Öffner",
-          "confirm": "Änderung bestätigen"
+          "confirm": "Änderung bestätigen",
+          "openers": "Erlaubte Öffner"
+        }
+      },
+      "opener_name": {
+        "title": "Anzeigename",
+        "description": "Leer lassen, um den Home Assistant Namen zu verwenden.",
+        "data": {
+          "opener": "Öffner",
+          "name": "Anzeigename für Gäste"
         }
       }
     },
@@ -135,8 +144,9 @@
       "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 aktive Gäste.",
       "invalid_pin": "Der PIN muss aus genau sechs Ziffern bestehen.",
       "duplicate_pin": "Dieser PIN ist bereits für einen aktiven Gast vergeben.",
-      "invalid_opener": "Bitte einen konfigurierten Öffner auswählen.",
-      "confirm_opener": "Bitte bestätige die Änderung."
+      "invalid_opener": "Mindestens einen konfigurierten Öffner auswählen.",
+      "confirm_opener": "Bitte bestätige die Änderung.",
+      "invalid_name": "Maximal 80 Zeichen eingeben."
     },
     "abort": {
       "not_running": "Der lokale HTTPS-Server läuft nicht. Prüfe das HA-Protokoll.",

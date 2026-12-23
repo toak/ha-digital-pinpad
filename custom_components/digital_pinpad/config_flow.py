@@ -115,7 +115,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if self.runtime is None:
             return self.async_abort(reason="not_running")
         return self.async_show_menu(step_id="init", menu_options=[
-            "manage", "add_guest", "view_guests", "change_opener", "revoke_guest", "revoke_all", "enable", "activity", "url"
+            "manage", "add_guest", "view_guests", "change_opener", "opener_name", "revoke_guest", "revoke_all", "enable", "activity", "url"
         ])
 
     async def async_step_manage(self, user_input=None):
@@ -131,9 +131,9 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             try:
                 self.pin = await self.runtime.create_guest(
-                    user_input["name"], user_input["days"], user_input["uses"], user_input.get("pin"), user_input.get("opener"))
+                    user_input["name"], user_input["days"], user_input["uses"], user_input.get("pin"), user_input.get("openers"))
             except InvalidOpenerError:
-                errors["opener"] = "invalid_opener"
+                errors["openers"] = "invalid_opener"
             except InvalidPinError:
                 errors["pin"] = "invalid_pin"
             except DuplicatePinError:
@@ -144,7 +144,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_show_pin()
         schema = vol.Schema({
                 vol.Required("name"): str,
-                vol.Required("opener", default=self.runtime.openers[0]): self._opener_selector(),
+                vol.Required("openers", default=[self.runtime.openers[0]]): self._opener_selector(),
                 vol.Optional("pin", default=""): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Required("days", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_VALIDITY_DAYS)),
@@ -155,9 +155,9 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             schema = self.add_suggested_values_to_schema(schema, {k: v for k, v in user_input.items() if k != "pin"})
         return self.async_show_form(step_id="add_guest", errors=errors, data_schema=schema)
 
-    def _opener_selector(self):
+    def _opener_selector(self, multiple=True):
         options = [{"value": item["id"], "label": item["name"]} for item in self.runtime.opener_choices()]
-        return selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN))
+        return selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN, multiple=multiple))
 
     async def async_step_change_opener(self, user_input=None):
         runtime = self.runtime
@@ -172,20 +172,40 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 errors["confirm"] = "confirm_opener"
             else:
                 try:
-                    await runtime.set_guest_opener(user_input["guest"], user_input["opener"])
+                    await runtime.set_guest_openers(user_input["guest"], user_input["openers"])
                 except GuestNotFoundError:
                     return self.async_abort(reason="no_guests")
                 except InvalidOpenerError:
-                    errors["opener"] = "invalid_opener"
+                    errors["openers"] = "invalid_opener"
                 else:
                     return self.async_create_entry(title="", data={})
-        options = [{"value": g["id"], "label": f'{g["name"]} · {runtime.opener_name(g.get("opener"))}'} for g in guests]
+        options = [{"value": g["id"], "label": f'{g["name"]} · {runtime.opener_names(g)}'} for g in guests]
         schema = vol.Schema({
             vol.Required("guest"): selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Required("opener"): self._opener_selector(),
+            vol.Required("openers"): self._opener_selector(),
             vol.Required("confirm", default=False): bool,
         })
         return self.async_show_form(step_id="change_opener", data_schema=schema, errors=errors)
+
+    async def async_step_opener_name(self, user_input=None):
+        runtime = self.runtime
+        if runtime is None:
+            return self.async_abort(reason="not_running")
+        errors = {}
+        if user_input is not None:
+            try:
+                await runtime.set_opener_name(user_input["opener"], user_input.get("name", ""))
+            except InvalidOpenerError:
+                errors["opener"] = "invalid_opener"
+            except ValueError:
+                errors["name"] = "invalid_name"
+            else:
+                return self.async_create_entry(title="", data={})
+        schema = vol.Schema({
+            vol.Required("opener"): self._opener_selector(multiple=False),
+            vol.Optional("name", default=""): str,
+        })
+        return self.async_show_form(step_id="opener_name", data_schema=schema, errors=errors)
 
     async def async_step_show_pin(self, user_input=None):
         if user_input is not None:
@@ -210,7 +230,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 return self.async_abort(reason="pin_not_recoverable")
             return await self.async_step_view_saved_pin(pin=pin)
         options = [
-            {"value": g["id"], "label": f'{g["name"]} · {runtime.opener_name(g.get("opener"))} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
+            {"value": g["id"], "label": f'{g["name"]} · {runtime.opener_names(g)} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
             for g in guests
         ]
         return self.async_show_form(step_id="view_guests", data_schema=vol.Schema({
@@ -231,7 +251,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             await runtime.revoke(user_input["guest"])
             return self.async_create_entry(title="", data={})
         options = [
-            {"value": g["id"], "label": f'{g["name"]} · {runtime.opener_name(g.get("opener"))} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
+            {"value": g["id"], "label": f'{g["name"]} · {runtime.opener_names(g)} · {local_time(g["expires"])} · {g["remaining"] if g["remaining"] is not None else "∞"}×'}
             for g in runtime.data["guests"] if eligible(g, time.time())
         ]
         if not options:

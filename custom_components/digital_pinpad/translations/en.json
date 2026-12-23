@@ -60,7 +60,8 @@
           "activity": "Activity log",
           "url": "Show / download QR code",
           "view_guests": "View saved guest PINs",
-          "change_opener": "Change a guest PIN's opener"
+          "change_opener": "Change a guest PIN's openers",
+          "opener_name": "Set opener display name"
         }
       },
       "add_guest": {
@@ -68,10 +69,10 @@
         "description": "Choose a six-digit PIN or leave it blank to generate a random PIN. Avoid easy-to-guess codes. Set validity and maximum openings to 0 for no respective limit.",
         "data": {
           "name": "Guest name",
-          "opener": "Opener",
           "days": "Valid for (days; 0 = no expiry)",
           "uses": "Maximum openings (0 = unlimited)",
-          "pin": "Custom six-digit PIN (optional)"
+          "pin": "Custom six-digit PIN (optional)",
+          "openers": "Allowed openers"
         }
       },
       "show_pin": {
@@ -122,12 +123,20 @@
         "description": "[Open Digital PIN Pad]({panel_path})\n\nYou can hide the sidebar shortcut in your user profile."
       },
       "change_opener": {
-        "title": "Change opener",
-        "description": "Anyone who knows this PIN will be able to activate the newly selected opener.",
+        "title": "Change openers",
+        "description": "Anyone who knows this PIN can activate the selected openers.",
         "data": {
           "guest": "Guest",
-          "opener": "New opener",
-          "confirm": "Confirm change"
+          "confirm": "Confirm change",
+          "openers": "Allowed openers"
+        }
+      },
+      "opener_name": {
+        "title": "Opener display name",
+        "description": "Leave blank to use the Home Assistant entity name.",
+        "data": {
+          "opener": "Opener",
+          "name": "Display name for guests"
         }
       }
     },
@@ -135,8 +144,9 @@
       "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 active guests.",
       "invalid_pin": "Enter exactly six digits.",
       "duplicate_pin": "This PIN already belongs to an active guest.",
-      "invalid_opener": "Select a configured opener.",
-      "confirm_opener": "Confirm the change."
+      "invalid_opener": "Select one or more configured openers.",
+      "confirm_opener": "Confirm the change.",
+      "invalid_name": "Enter a display name of up to 80 characters."
     },
     "abort": {
       "not_running": "The local HTTPS server is not running. Check the HA logs.",

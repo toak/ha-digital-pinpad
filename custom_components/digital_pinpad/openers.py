@@ -1,4 +1,4 @@
-"""Validate administrator-defined opening targets and bind each grant to one."""
+"""Validate administrator-defined opening targets and validate per-grant opening permissions."""
 from __future__ import annotations
 
 import re
@@ -37,16 +37,44 @@ def bind_legacy_guests(data: dict, original_opener: str) -> bool:
         raise ValueError("Invalid original opener")
     changed = False
     for guest in data["guests"]:
-        if "opener" not in guest:
-            guest["opener"] = original_opener
+        if "openers" not in guest:
+            # Prior versions stored one target (or implicitly used the original).
+            target = guest.get("opener", original_opener)
+            guest["openers"] = [target] if _valid_entity(target, OPEN_DOMAINS) else []
+            # Retain a safe single-target projection for older versions.
+            guest["opener"] = guest["openers"][0] if guest["openers"] else ""
             changed = True
     return changed
 
 
-def resolve_guest_opener(guest: dict, allowed: tuple[str, ...]) -> str | None:
-    """No fallback: removed or malformed assignments cannot open anything."""
-    target = guest.get("opener")
-    return target if isinstance(target, str) and target in allowed else None
+def assigned_openers(guest: dict) -> tuple[str, ...]:
+    """Read legacy or current permissions; malformed lists fail closed."""
+    targets = guest.get("openers", [guest.get("opener")])
+    if (not isinstance(targets, (list, tuple))
+            or not all(_valid_entity(t, OPEN_DOMAINS) for t in targets)
+            or len(set(targets)) != len(targets)):
+        return ()
+    return tuple(targets)
+
+
+def resolve_guest_openers(guest: dict, allowed: tuple[str, ...]) -> tuple[str, ...]:
+    """Never fall back to another opener when an assignment is removed."""
+    return tuple(t for t in assigned_openers(guest) if t in allowed)
+
+
+def validate_assignment(targets, allowed: tuple[str, ...]) -> tuple[str, ...]:
+    """Require a nonempty unique selection of configured targets."""
+    if not isinstance(targets, (list, tuple)) or not targets:
+        raise InvalidOpenerError("Select at least one configured opener")
+    if (not all(isinstance(t, str) and t in allowed for t in targets)
+            or len(set(targets)) != len(targets)):
+        raise InvalidOpenerError("Invalid opener selection")
+    return tuple(t for t in allowed if t in targets)
+
+
+def assign_openers(guest: dict, targets: tuple[str, ...]) -> None:
+    guest["openers"] = list(targets)
+    guest["opener"] = targets[0] if targets else ""
 
 
 class InvalidOpenerError(ValueError):

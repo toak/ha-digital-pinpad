@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from html import escape
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -20,12 +21,14 @@ HEADERS = {
 }
 
 def create_app(settings: NetworkSettings, assets: dict[str, str],
-               unlock: Callable[[str], Awaitable[bool]],
+               authorize: Callable,
+               unlock: Callable,
                ring: Callable[[], Awaitable[bool]], *,
                qr_png: bytes,
                wifi_ssid: str = "",
                require_tls: bool = True) -> web.Application:
     attempts = Limiter(individual=6, total=18, window=300)
+    openings = Limiter(individual=12, total=36, window=60)
     # Bell spam must never consume the PIN limiter.
     rings = Limiter(individual=2, total=4, window=60)
     # Keep one slow PIN verification/dispatch at a time; don't queue requests.
@@ -82,28 +85,53 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
     async def qr_image(_: web.Request) -> web.Response:
         return web.Response(body=qr_png, content_type="image/png")
 
-    async def open_door(request: web.Request) -> web.Response:
+    async def read_json(request):
+        if request.content_type != "application/json":
+            return None
+        try:
+            return await asyncio.wait_for(request.json(), timeout=3)
+        except (ValueError, asyncio.TimeoutError):
+            return None
+
+    async def check_pin(request: web.Request) -> web.Response:
         peer = request.transport.get_extra_info("peername")[0]
         if not attempts.allow(peer):
             return result(False, "Zu viele Versuche. Bitte warte einige Minuten.", 429)
-        if request.content_type != "application/json":
-            return result(False, "Ungültige Anfrage.", 400)
-        try:
-            data = await asyncio.wait_for(request.json(), timeout=3)
-        except (ValueError, asyncio.TimeoutError):
-            return result(False, "Ungültige Anfrage.", 400)
+        data = await read_json(request)
         if not isinstance(data, dict) or set(data) != {"pin"} or not valid_pin(data["pin"]):
             return result(False, "Code ungültig oder abgelaufen.", 403)
         if busy.locked():
             return result(False, "Bitte versuche es erneut.", 503)
         try:
             async with busy:
-                ok = await unlock(data["pin"])
+                session = await authorize(data["pin"], peer, request.headers["Host"].lower())
         except Exception:
             return result(False, "Zutritt derzeit nicht möglich. Bitte klingeln.", 503)
-        if ok:
-            return result(True, "Öffner ausgelöst.")
+        if session is not None:
+            return web.json_response({"ok": True, **session})
         return result(False, "Code ungültig oder abgelaufen.", 403)
+
+    async def open_door(request: web.Request) -> web.Response:
+        peer = request.transport.get_extra_info("peername")[0]
+        if not openings.allow(peer):
+            return result(False, "Zu viele Anfragen. Bitte warte einen Moment.", 429)
+        data = await read_json(request)
+        if (not isinstance(data, dict) or set(data) != {"token", "opener"}
+                or not isinstance(data["token"], str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", data["token"])
+                or not isinstance(data["opener"], str)):
+            return result(False, "Bitte Zugangscode erneut eingeben.", 403)
+        if busy.locked():
+            return result(False, "Bitte versuche es erneut.", 503)
+        try:
+            async with busy:
+                outcome = await unlock(data["token"], data["opener"], peer, request.headers["Host"].lower())
+        except Exception:
+            return result(False, "Zutritt derzeit nicht möglich. Bitte klingeln.", 503)
+        if outcome is None:
+            return result(False, "Zugriff nicht erlaubt. Bitte Code erneut eingeben.", 403)
+        if outcome["ok"]:
+            return web.json_response({"ok": True, "message": "Öffner ausgelöst.", "openers": outcome["openers"]})
+        return result(False, "Öffner derzeit nicht verfügbar.", 503)
 
     async def ring_bell(request: web.Request) -> web.Response:
         peer = request.transport.get_extra_info("peername")[0]
@@ -120,6 +148,7 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
     app.router.add_get("/app.js", asset("app.js", "application/javascript"))
     app.router.add_get("/qr", qr_page)
     app.router.add_get("/qr.png", qr_image)
+    app.router.add_post("/api/check", check_pin)
     app.router.add_post("/api/open", open_door)
     app.router.add_post("/api/ring", ring_bell)
     return app

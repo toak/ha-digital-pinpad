@@ -9,6 +9,7 @@ from custom_components.digital_pinpad.webserver import create_app
 class WebTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.open_calls = []
+        self.selected = []
         self.bell_calls = 0
         self.origin = "https://door.example.net:8787"
         self.host = "door.example.net:8787"
@@ -17,13 +18,18 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.client = await self.make_client(self.net)
 
     async def make_client(self, net, tls=False, wifi_ssid=""):
-        async def unlock(pin):
+        async def authorize(pin, peer, host):
             self.open_calls.append(pin)
-            return pin in ("012345", "01234567")
+            if pin in ("012345", "01234567"):
+                return {"token":"A"*43,"expires_in":60,"openers":[{"id":"lock.front","name":"Haustüre"}]}
+            return None
+        async def unlock(token, opener, peer, host):
+            self.selected.append((token,opener))
+            return {"ok":True,"openers":[]} if token=="A"*43 and opener=="lock.front" else None
         async def ring():
             self.bell_calls += 1
             return True
-        c = TestClient(TestServer(create_app(net, self.assets, unlock, ring,
+        c = TestClient(TestServer(create_app(net, self.assets, authorize, unlock, ring,
                                             qr_png=render_qr_png(net.origin), wifi_ssid=wifi_ssid, require_tls=tls)))
         await c.start_server()
         self.addAsyncCleanup(c.close)
@@ -33,26 +39,26 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         return {"Host": self.host, "Origin": self.origin} | kwargs
 
     async def test_valid_open(self):
-        response = await self.client.post("/api/open", json={"pin":"01234567"}, headers=self.headers())
+        response = await self.client.post("/api/check", json={"pin":"01234567"}, headers=self.headers())
         self.assertEqual(response.status, 200)
         self.assertTrue((await response.json())["ok"])
         self.assertEqual(self.open_calls, ["01234567"])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
 
     async def test_six_digit_open(self):
-        response = await self.client.post("/api/open", json={"pin":"012345"}, headers=self.headers())
+        response = await self.client.post("/api/check", json={"pin":"012345"}, headers=self.headers())
         self.assertEqual(response.status, 200)
         self.assertEqual(self.open_calls, ["012345"])
 
     async def test_wrong_and_malformed_pin(self):
         for body in [{"pin":"11111111"}, {"pin":"123"}, {"pin":"01234567", "entity":"lock.test"}]:
-            response = await self.client.post("/api/open", json=body, headers=self.headers())
+            response = await self.client.post("/api/check", json=body, headers=self.headers())
             self.assertEqual(response.status, 403)
         self.assertEqual(self.open_calls, ["11111111"])
 
     async def test_wrong_origin_and_host(self):
         for headers in [self.headers(Origin="https://attacker.invalid"), {"Host":self.host}, self.headers(Host="other.invalid")]:
-            response = await self.client.post("/api/open", json={"pin":"01234567"}, headers=headers)
+            response = await self.client.post("/api/check", json={"pin":"01234567"}, headers=headers)
             self.assertEqual(response.status, 403)
         self.assertEqual(self.open_calls, [])
 
@@ -63,11 +69,11 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         alias_headers = {"Host": "homeassistant:8787", "Origin": "https://homeassistant:8787"}
         self.assertEqual((await c.get("/", headers=alias_headers)).status, 200)
         bad = alias_headers | {"Origin": self.origin}
-        self.assertEqual((await c.post("/api/open", json={"pin":"012345"}, headers=bad)).status, 403)
+        self.assertEqual((await c.post("/api/check", json={"pin":"012345"}, headers=bad)).status, 403)
         bad = alias_headers | {"Host": "unknown:8787"}
-        self.assertEqual((await c.post("/api/open", json={"pin":"012345"}, headers=bad)).status, 403)
+        self.assertEqual((await c.post("/api/check", json={"pin":"012345"}, headers=bad)).status, 403)
         self.assertEqual(self.open_calls, [])
-        self.assertEqual((await c.post("/api/open", json={"pin":"012345"}, headers=alias_headers)).status, 200)
+        self.assertEqual((await c.post("/api/check", json={"pin":"012345"}, headers=alias_headers)).status, 200)
         self.assertEqual(self.open_calls, ["012345"])
 
     async def test_no_forwarded_ip_bypass(self):
@@ -84,7 +90,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         for path in ("/", "/app.js", "/style.css", "/qr", "/qr.png"):
             response = await c.get(path, headers=headers)
             self.assertEqual(response.status, 403)
-        for path, body in (("/api/open", {"pin": "01234567"}), ("/api/ring", {})):
+        for path, body in (("/api/check", {"pin": "01234567"}), ("/api/open", {"token":"A"*43, "opener":"lock.front"}), ("/api/ring", {})):
             response = await c.post(path, headers=headers, json=body)
             self.assertEqual(response.status, 403)
         self.assertEqual(self.open_calls, [])
@@ -97,9 +103,9 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_separate_bell_and_pin_rate_limit(self):
         for _ in range(6):
-            resp = await self.client.post("/api/open", json={"pin":"11111111"}, headers=self.headers())
+            resp = await self.client.post("/api/check", json={"pin":"11111111"}, headers=self.headers())
             self.assertEqual(resp.status, 403)
-        resp = await self.client.post("/api/open", json={"pin":"01234567"}, headers=self.headers())
+        resp = await self.client.post("/api/check", json={"pin":"01234567"}, headers=self.headers())
         self.assertEqual(resp.status, 429)
         for _ in range(2):
             resp = await self.client.post("/api/ring", json={}, headers=self.headers())
@@ -157,3 +163,17 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 403)
         self.assertEqual(self.open_calls, [])
         self.assertEqual(self.bell_calls, 0)
+
+    async def test_check_does_not_dispatch_and_open_requires_token(self):
+        r=await self.client.post("/api/check",json={"pin":"012345"},headers=self.headers())
+        data=await r.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(self.selected,[])
+        for payload in ({"pin":"012345"},{"token":"short","opener":"lock.front"},{"token":data["token"],"opener":"button.bell","service":"press"}):
+            r=await self.client.post("/api/open",json=payload,headers=self.headers())
+            self.assertEqual(r.status,403)
+        self.assertEqual(self.selected,[])
+        r=await self.client.post("/api/open",json={"token":data["token"],"opener":"lock.front"},headers=self.headers())
+        self.assertEqual(r.status,200)
+        self.assertEqual(self.selected,[(data["token"],"lock.front")])
+        self.assertEqual(r.headers["Cache-Control"],"no-store")

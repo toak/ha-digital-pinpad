@@ -61,7 +61,12 @@
     .details { display:flex;flex-wrap:wrap;gap:5px 12px;color:var(--muted);font-size:12px;line-height:1.5;margin-top:4px; }
     .actions { display:flex;align-items:center;gap:6px; }
     .opener-label { display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted); }
-    .opener-label select { width:auto;max-width:100%;min-height:32px;padding:5px 8px;font-size:12px; }
+    .opener-choices { display:grid;gap:6px;min-width:0;margin:6px 0; }
+    .opener-choice { display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;overflow-wrap:anywhere; }
+    .opener-choice input[type=checkbox] { width:18px;height:18px;min-height:0;padding:0;flex:none;accent-color:var(--primary-color,#03a9f4); }
+    .opener-editor { margin-top:8px;display:grid;gap:4px; }
+    .opener-editor button { justify-self:start; }
+    .alias-form { display:grid;gap:8px;margin:12px 0; }
     .pin { letter-spacing:2px;font-family:ui-monospace,monospace;font-size:15px;font-weight:650; }
     .legacy { color:var(--muted);font-size:11px;text-align:right; }
     .empty { text-align:center;padding:32px 16px;color:var(--muted); }
@@ -106,7 +111,7 @@
     constructor() {
       super(); this.attachShadow({mode:"open"}); this.data=null; this.busy=false;
       this.error=""; this.notice=""; this.secret=null; this.timer=null;
-      this.draft={name:"",days:1,uses:20,opener:""}; this._started=false; this._generation=0;
+      this.draft={name:"",days:1,uses:20,openers:null}; this._started=false; this._generation=0;
       this._onVisibility=()=>{ if (document.hidden) this._hideSecret(); };
     }
     connectedCallback() {
@@ -117,7 +122,7 @@
     disconnectedCallback() {
       document.removeEventListener("visibilitychange",this._onVisibility);
       clearTimeout(this.timer); this.secret=null; this.data=null; this._started=false;
-      this._generation++; this.busy=false; this.draft={name:"",days:1,uses:20,opener:""}; this._render();
+      this._generation++; this.busy=false; this.draft={name:"",days:1,uses:20,openers:null}; this._render();
     }
     set hass(value) {
       const wasAdmin=this._hass?.user?.is_admin; this._hass=value;
@@ -136,7 +141,7 @@
       if(value===null) return "Never expires";
       return new Date(value*1000).toLocaleString(this._hass?.locale?.language || undefined,{dateStyle:"medium",timeStyle:"short"});
     }
-    _safeError(error) { const known=["unauthorized","not_running","not_found","not_recoverable","invalid_guest","invalid_pin","duplicate_pin","invalid_opener","confirmation_required","invalid_setting","operation_failed"];
+    _safeError(error) { const known=["unauthorized","not_running","not_found","not_recoverable","invalid_guest","invalid_pin","duplicate_pin","invalid_opener","invalid_name","confirmation_required","invalid_setting","operation_failed"];
       return known.includes(error?.code) ? error.message : "Could not complete the request. Refresh and check Home Assistant logs."; }
     async _load() {
       this._started=true;
@@ -153,7 +158,7 @@
         const response=await this._call(action,fields);
         if(!this.isConnected||generation!==this._generation) return;
         this.notice=success;
-        if(action==="create"){this.draft={name:"",days:1,uses:20,opener:""};if(!document.hidden)this._showSecret(response.pin,null);}
+        if(action==="create"){this.draft={name:"",days:1,uses:20,openers:null};if(!document.hidden)this._showSecret(response.pin,null);}
         if(action==="reveal"){if(!document.hidden)this._showSecret(response.pin,fields.guest_id);}
         else {
           try {const data=await this._call("get");if(this.isConnected&&generation===this._generation)this.data=data;}
@@ -178,25 +183,25 @@
     _openerName(id) {
       return this.data?.openers?.find(x=>x.id===id)?.name || id || "Not configured";
     }
-    _openerOptions(selected, missing=false) {
+    _openerCheckboxes(selected, disabled="") {
       const openers=this.data?.openers||[];
-      const isConfigured=openers.some(item=>item.id===selected);
-      return (missing&&!isConfigured?'<option value="" selected disabled>Not configured – select opener</option>':"")
-        +openers.map(o=>`<option value="${esc(o.id)}" ${o.id===selected?"selected":""}>${esc(o.name)} (${esc(o.id)})</option>`).join("");
+      return openers.map(o=>`<label class="opener-choice"><input type="checkbox" name="openers" value="${esc(o.id)}" ${selected.includes(o.id)?"checked":""} ${disabled}>${esc(o.name)}</label>`).join("");
     }
-    async _changeOpener(id,opener) {
+    async _changeOpeners(id,openers) {
       const guest=this.data?.guests.find(item=>item.id===id);
-      if(!guest||!opener||opener===guest.opener||this.busy){this._render();return;}
-      if(!window.confirm(`Change the opener for ${guest.name} to ${this._openerName(opener)}? Anyone with this PIN will then be able to open that target.`)){
+      if(!guest||this.busy)return;
+      if(!openers.length){this.error="Select at least one opener.";this._render();return;}
+      if(openers.length===guest.openers.length&&openers.every(o=>guest.openers.includes(o)))return;
+      if(!window.confirm(`Allow ${guest.name} to open: ${openers.map(o=>this._openerName(o)).join(", ")}? Anyone with this PIN will have these permissions.`)){
         this._render();return;
       }
-      return this._mutate("set_opener",{guest_id:id,opener,confirm:true},"Opener updated.");
+      return this._mutate("set_openers",{guest_id:id,openers,confirm:true},"Openers updated.");
     }
     _guest(g) {
       const visible=this.secret?.id===g.id;
       const left=g.remaining===null?"Unlimited openings":`${g.remaining} opening${g.remaining===1?"":"s"} left`;
       return `<div class="guest"><div class="guest-main"><div class="avatar">${icon("account-outline")}</div>
-        <div class="guest-info"><div class="name">${esc(g.name)}</div><div class="details"><span>${esc(this._date(g.expires))}</span><span>${esc(left)}</span></div><label class="opener-label">Opens <select data-guest-opener="${esc(g.id)}" aria-label="Opener for ${esc(g.name)}" ${this.busy?"disabled":""}>${this._openerOptions(g.opener,true)}</select></label>${g.opener_configured?"":'<small>Access blocked until an opener is assigned.</small>'}</div></div>
+        <div class="guest-info"><div class="name">${esc(g.name)}</div><div class="details"><span>${esc(this._date(g.expires))}</span><span>${esc(left)}</span></div><div class="opener-label">Opens: ${esc(g.openers.map(o=>this._openerName(o)).join(", ")||"None")}</div><form class="opener-editor" data-guest-openers="${esc(g.id)}"><div class="opener-choices">${this._openerCheckboxes(g.openers,this.busy?"disabled":"")}</div><button type="submit" ${this.busy?"disabled":""}>Save openers</button></form>${g.opener_configured?"":'<small>Access blocked until an opener is assigned.</small>'}${g.openers.some(id=>!this.data.openers.some(o=>o.id===id))?'<small>Removed openers cannot be activated.</small>':""}</div></div>
         <div class="actions">${g.recoverable?`<span class="pin">${visible?esc(this.secret.pin):"••••••"}</span>
         <button class="icon-button" data-action="${visible?"hide":"reveal"}" data-id="${esc(g.id)}" aria-label="${visible?"Hide":"Reveal"} PIN for ${esc(g.name)}" title="${visible?"Hide":"Reveal"} PIN" ${this.busy?"disabled":""}>${icon(visible?"eye-off-outline":"eye-outline")}</button>
         ${visible?`<button class="icon-button" data-action="copy-pin" title="Copy PIN" aria-label="Copy PIN">${icon("content-copy")}</button>`:""}`:`<span class="legacy" title="Created before recoverable PIN storage">Not recoverable</span>`}
@@ -215,18 +220,18 @@
          <button class="switch ${d.enabled?"on":""}" role="switch" aria-label="PIN access" aria-checked="${d.enabled}" data-action="toggle" ${disabled}><span></span></button></div></div>
          ${this.secret&&this.secret.id===null?`<div class="secret"><span>New PIN</span><strong class="pin">${esc(this.secret.pin)}</strong><span class="spacer"></span><button data-action="copy-pin">${icon("content-copy")}Copy</button><button data-action="hide">Hide</button></div>`:""}
          <div class="layout"><div class="column">
-          <section class="card section guest-section"><div class="section-title"><div><h2>Guest PINs</h2><p class="muted">Assign an opener, reveal or revoke access codes.</p></div>
+          <section class="card section guest-section"><div class="section-title"><div><h2>Guest PINs</h2><p class="muted">Assign openers, reveal or revoke access codes.</p></div>
           <button class="danger" data-action="revoke-all" ${disabled||(!d.guests.length?"disabled":"")}>Revoke all</button></div>
           <div class="list">${d.guests.length?d.guests.map(g=>this._guest(g)).join(""):`<div class="empty">${icon("account-key-outline")}<p>No active PINs. Create a PIN to grant access.</p></div>`}</div></section>
           <section class="card section activity-section"><div class="section-title"><h2>Recent activity</h2></div><div class="activity">
-          ${d.activity.length?d.activity.map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark">${icon(ic)}</span><div class="event-text"><strong>${esc(label)}</strong><p class="muted">${esc(a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">No activity yet.</p>`}</div></section>
+          ${d.activity.length?d.activity.map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark">${icon(ic)}</span><div class="event-text"><strong>${esc(label)}</strong><p class="muted">${esc(a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):a.openers?.length?" · "+esc(a.openers.map(o=>this._openerName(o)).join(", ")):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">No activity yet.</p>`}</div></section>
          </div><div class="column">
-          <section class="card section create-section"><div class="section-title"><h2>Create a PIN</h2></div><form>
+          <section class="card section create-section"><div class="section-title"><h2>Create a PIN</h2></div><form id="create-pin">
           <label>Guest name<input name="name" required maxlength="60" placeholder="e.g. Family" value="${esc(this.draft.name)}" ${disabled}></label>
-          <label>Opener<select name="opener" required ${disabled}>${this._openerOptions(this.draft.opener||d.default_opener)}</select></label>
+          <div><label>Allowed openers</label><div class="opener-choices">${this._openerCheckboxes(this.draft.openers??[d.default_opener],disabled)}</div></div>
           <label>Six-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="Leave blank to generate" ${disabled}></label>
           <div class="two"><label>Validity (days)<input name="days" type="number" min="0" max="${esc(d.max_days)}" step="1" required value="${esc(this.draft.days)}" ${disabled}><small>0 = no expiry</small></label>
-          <label>Max. openings<input name="uses" type="number" min="0" max="500" step="1" required value="${esc(this.draft.uses)}" ${disabled}><small>0 = unlimited</small></label></div>
+          <label>Max. openings<input name="uses" type="number" min="0" max="500" step="1" required value="${esc(this.draft.uses)}" ${disabled}><small>Shared across all selected openers; 0 = unlimited</small></label></div>
           <button class="primary full" type="submit" ${disabled}>${icon("plus")}Create PIN</button></form></section>
           <section class="card section qr-section"><div class="section-title"><h2>Guest QR code</h2></div>
           <img class="qr" src="data:image/png;base64,${esc(d.qr)}" alt="QR code for the guest keypad">
@@ -234,6 +239,9 @@
           <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/qr">${icon("printer-outline")}Print</a>
           <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/">${icon("open-in-new")}Open</a></div>
           <p class="muted" style="font-size:12px;margin-top:14px;text-align:center">Guests must join your local Wi-Fi before scanning.</p></section>
+          <section class="card section settings-section"><div class="section-title"><h2>Opener names</h2></div>
+          <p class="muted">Names guests see after entering a PIN. Leave blank for the Home Assistant name.</p>
+          ${d.openers.map(o=>`<form class="alias-form" data-alias-opener="${esc(o.id)}"><label>${esc(o.id)}<input name="name" maxlength="80" value="${esc(o.alias||"")}" placeholder="${esc(o.name)}" ${disabled}></label><button type="submit" ${disabled}>Save name</button></form>`).join("")}</section>
           <section class="card section settings-section"><div class="section-title"><h2>Settings</h2></div>
           <p class="muted" style="font-size:13px;margin-bottom:12px">Change the configured openers, bell, Wi-Fi name or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.</p>
           <a class="button" href="/config/integrations">Integration settings ${icon("chevron-right")}</a></section>
@@ -241,12 +249,13 @@
       this.shadowRoot.innerHTML=`<style>${styles}</style>${head}<main>${message}${content}</main>`;
       const menu=this.shadowRoot.querySelector("ha-menu-button");if(menu){menu.hass=this._hass;menu.narrow=this._narrow;}
       this.shadowRoot.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>this._action(b.dataset.action,b.dataset.id)));
-      this.shadowRoot.querySelectorAll("[data-guest-opener]").forEach(select=>select.addEventListener("change",()=>this._changeOpener(select.dataset.guestOpener,select.value)));
-      const form=this.shadowRoot.querySelector("form");
+      this.shadowRoot.querySelectorAll("[data-guest-openers]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._changeOpeners(form.dataset.guestOpeners,new FormData(form).getAll("openers"));}));
+      this.shadowRoot.querySelectorAll("[data-alias-opener]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._mutate("set_opener_name",{opener:form.dataset.aliasOpener,name:new FormData(form).get("name")},"Display name saved.");}));
+      const form=this.shadowRoot.querySelector("#create-pin");
       if(form) {
-        const updateDraft=()=>{const v=new FormData(form);this.draft={name:v.get("name"),days:v.get("days"),uses:v.get("uses"),opener:v.get("opener")};};
+        const updateDraft=()=>{const v=new FormData(form);this.draft={name:v.get("name"),days:v.get("days"),uses:v.get("uses"),openers:v.getAll("openers")};};
         form.addEventListener("input",updateDraft); form.addEventListener("change",updateDraft);
-        form.addEventListener("submit",e=>{e.preventDefault();const v=new FormData(form);const fields={name:v.get("name"),pin:v.get("pin"),days:Number(v.get("days")),uses:Number(v.get("uses")),opener:v.get("opener")};this._mutate("create",fields,"Guest PIN created.");});
+        form.addEventListener("submit",e=>{e.preventDefault();const v=new FormData(form);const fields={name:v.get("name"),pin:v.get("pin"),days:Number(v.get("days")),uses:Number(v.get("uses")),openers:v.getAll("openers")};if(!fields.openers.length){this.error="Select at least one opener.";this._render();return;}this._mutate("create",fields,"Guest PIN created.");});
       }
     }
     _action(action,id) {

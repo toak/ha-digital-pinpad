@@ -17,7 +17,8 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .const import DOMAIN, MAX_GUESTS, MAX_LOG, OPEN_DOMAINS, BELL_DOMAINS
 from .security import (allocate_pin, consume_use, digest_pin, eligible, grant_limits,
                        match_pin, parse_network, encrypt_display_pin)
-from .openers import (bind_legacy_guests, configured_openers, resolve_guest_opener,
+from .openers import (bind_legacy_guests, configured_openers, resolve_guest_openers,
+                      assigned_openers, assign_openers, validate_assignment,
                       InvalidOpenerError, GuestNotFoundError)
 from .qr import render_qr_png
 from .webserver import create_app
@@ -43,6 +44,7 @@ class DigitalPinpad:
         self.runner = None
         self.closed = False
         self.stop_listener = None
+        self.sessions = {}
 
     async def start(self):
         stage = "validating network settings"
@@ -71,7 +73,7 @@ class DigitalPinpad:
             qr_png = await self.hass.async_add_executor_job(render_qr_png, self.network.origin)
             self.qr_png = qr_png
             stage = f"starting HTTPS listener on {self.network.bind}:{self.network.port}"
-            self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring, qr_png=qr_png,
+            self.runner = web.AppRunner(create_app(self.network, assets, self.authorize, self.unlock, self.ring, qr_png=qr_png,
                                                                         wifi_ssid=cfg.get("wifi_ssid") or ""),
                                         access_log=None, shutdown_timeout=2)
             await self.runner.setup()
@@ -92,6 +94,7 @@ class DigitalPinpad:
 
     async def close(self):
         self.closed = True
+        self.sessions.clear()
         if self.stop_listener:
             self.stop_listener()
             self.stop_listener = None
@@ -106,10 +109,12 @@ class DigitalPinpad:
         await self.store.async_save(data)
         self.data = data
 
-    def append_log(self, data, action, label, opener=None):
+    def append_log(self, data, action, label, opener=None, openers=None):
         item = {"time": time.time(), "action": action, "name": label}
         if opener is not None:
             item["opener"] = opener
+        if openers is not None:
+            item["openers"] = list(openers)
         data["log"] = (data["log"] + [item])[-MAX_LOG:]
 
     def opener_choices(self):
@@ -117,30 +122,52 @@ class DigitalPinpad:
         for entity in self.openers:
             state = self.hass.states.get(entity)
             name = state.attributes.get("friendly_name") if state is not None else None
-            choices.append({"id": entity, "name": str(name or entity)})
+            alias = self.data.get("opener_names", {}).get(entity)
+            choices.append({"id": entity, "name": str(alias or name or entity), "alias": alias or ""})
         return choices
 
     def opener_name(self, entity):
         return next((item["name"] for item in self.opener_choices() if item["id"] == entity), str(entity or "—"))
+
+    async def set_opener_name(self, opener, name):
+        if (not isinstance(name, str) or len(name.strip()) > 80
+                or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+            raise ValueError("Invalid display name")
+        async with self.lock:
+            if self.closed or opener not in self.openers:
+                raise InvalidOpenerError("Opener is not configured")
+            data = copy.deepcopy(self.data)
+            aliases = data.setdefault("opener_names", {})
+            if name.strip():
+                aliases[opener] = name.strip()
+            else:
+                aliases.pop(opener, None)
+            await self.write(data)
+
+    def opener_names(self, guest):
+        return ", ".join(self.opener_name(t) for t in assigned_openers(guest)) or "—"
+
+    def invalidate_guest_sessions(self, guest_id):
+        self.sessions = {key: session for key, session in self.sessions.items()
+                         if session["guest_id"] != guest_id}
 
     async def set_enabled(self, enabled):
         async with self.lock:
             if self.closed:
                 raise ValueError("Service is not running")
             data = copy.deepcopy(self.data)
+            self.sessions.clear()
             data["enabled"] = bool(enabled)
             self.append_log(data, "enabled" if enabled else "disabled", "Admin")
             await self.write(data)
 
-    async def create_guest(self, name, days, uses, requested_pin=None, opener=None):
+    async def create_guest(self, name, days, uses, requested_pin=None, openers=None):
         if not name.strip():
             raise ValueError("Invalid guest settings")
         async with self.lock:
             if self.closed:
                 raise ValueError("Service is not running")
-            opener = self.openers[0] if opener is None else opener
-            if opener not in self.openers:
-                raise InvalidOpenerError("Opener is not configured")
+            targets = validate_assignment([self.openers[0]] if openers is None else openers, self.openers)
             expires, remaining = grant_limits(days, uses, time.time())
             data = copy.deepcopy(self.data)
             # Expired / exhausted grants are discarded automatically.
@@ -154,26 +181,29 @@ class DigitalPinpad:
             if "display_key" not in data:
                 data["display_key"] = Fernet.generate_key().decode("ascii")
             guest = {"id": secrets.token_hex(12), "name": name.strip()[:60],
-                     "digest": digest, "expires": expires, "remaining": remaining, "opener": opener,
+                     "digest": digest, "expires": expires, "remaining": remaining,
                      "display_pin": encrypt_display_pin(pin, data["display_key"])}
+            assign_openers(guest, targets)
             data["guests"].append(guest)
-            self.append_log(data, "created", guest["name"], opener)
+            self.append_log(data, "created", guest["name"], openers=targets)
             await self.write(data)
             return pin
 
-    async def set_guest_opener(self, guest_id, opener):
+    async def set_guest_openers(self, guest_id, openers):
         async with self.lock:
-            if self.closed or opener not in self.openers:
-                raise InvalidOpenerError("Opener is not configured")
+            if self.closed:
+                raise InvalidOpenerError("Service is not running")
+            targets = validate_assignment(openers, self.openers)
             data = copy.deepcopy(self.data)
             guest = next((g for g in data["guests"]
                           if g["id"] == guest_id and eligible(g, time.time())), None)
             if guest is None:
                 raise GuestNotFoundError("Guest is no longer active")
-            if guest.get("opener") == opener:
+            if assigned_openers(guest) == targets:
                 return
-            guest["opener"] = opener
-            self.append_log(data, "opener_changed", guest["name"], opener)
+            self.invalidate_guest_sessions(guest_id)
+            assign_openers(guest, targets)
+            self.append_log(data, "opener_changed", guest["name"], openers=targets)
             await self.write(data)
 
     async def revoke(self, guest_id):
@@ -183,8 +213,9 @@ class DigitalPinpad:
             data = copy.deepcopy(self.data)
             guest = next((g for g in data["guests"] if g["id"] == guest_id), None)
             if guest:
+                self.invalidate_guest_sessions(guest_id)
                 data["guests"].remove(guest)
-                self.append_log(data, "revoked", guest["name"], guest.get("opener"))
+                self.append_log(data, "revoked", guest["name"], openers=assigned_openers(guest))
                 await self.write(data)
 
     async def revoke_all(self):
@@ -192,6 +223,7 @@ class DigitalPinpad:
             if self.closed:
                 raise ValueError("Service is not running")
             data = copy.deepcopy(self.data)
+            self.sessions.clear()
             data["guests"] = []
             self.append_log(data, "revoked_all", "Admin")
             await self.write(data)
@@ -208,21 +240,46 @@ class DigitalPinpad:
         await self.hass.services.async_call(domain, service, {"entity_id": entity}, blocking=True)
         return True
 
-    async def unlock(self, pin):
+    async def authorize(self, pin, peer, host):
+        """Check PIN without opening anything; create a short-lived in-memory grant."""
         async with self.lock:
             if self.closed or not self.data["enabled"]:
-                return False
+                return None
             digest = await self.hass.async_add_executor_job(digest_pin, pin, self.data["salt"])
             guest = match_pin(digest, self.data["guests"])
-            if not eligible(guest, time.time()):
-                return False
+            if self.closed or not eligible(guest, time.time()):
+                return None
+            targets = resolve_guest_openers(guest, self.openers)
+            if not targets:
+                return None
+            now = time.monotonic()
+            self.sessions = {k: v for k, v in self.sessions.items() if v["expires"] > now}
+            if len(self.sessions) >= 32:
+                return None
+            token = secrets.token_urlsafe(32)
+            self.sessions[token] = {"guest_id": guest["id"], "peer": peer, "host": host,
+                                    "expires": now + 60, "targets": set(targets)}
+            return {"token": token, "expires_in": 60,
+                    "openers": [{"id": o["id"], "name": o["name"]} for o in self.opener_choices() if o["id"] in targets]}
+
+    async def unlock(self, token, opener, peer, host):
+        """Recheck the live grant and consume each selected target at most once."""
+        async with self.lock:
+            session = self.sessions.get(token)
+            if (self.closed or not self.data["enabled"] or session is None
+                    or session["expires"] <= time.monotonic()
+                    or session["peer"] != peer or session["host"] != host
+                    or opener not in session["targets"]):
+                return None
             data = copy.deepcopy(self.data)
-            admitted = next(g for g in data["guests"] if g["id"] == guest["id"])
-            if self.closed or not eligible(admitted, time.time()):
-                return False
-            opener = resolve_guest_opener(admitted, self.openers)
-            if opener is None:
-                return False
+            admitted = next((g for g in data["guests"] if g["id"] == session["guest_id"]), None)
+            if not eligible(admitted, time.time()) or opener not in resolve_guest_openers(admitted, self.openers):
+                self.sessions.pop(token, None)
+                return None
+            # One request per target in this session, even on ambiguous failure.
+            session["targets"].remove(opener)
+            if not session["targets"]:
+                self.sessions.pop(token, None)
             # Reserve the use before issuing a physical command. No refund on
             # ambiguous failure: it could have opened despite a service error.
             consume_use(admitted)
@@ -240,7 +297,13 @@ class DigitalPinpad:
             except Exception:
                 _LOGGER.error("Digital PIN Pad could not persist door outcome")
             self.hass.bus.async_fire(f"{DOMAIN}_opening", {"guest": admitted["name"], "dispatched": ok, "opener": opener})
-            return ok
+            remaining = []
+            if ok and eligible(admitted, time.time()) and session["expires"] > time.monotonic():
+                remaining = [{"id": o["id"], "name": o["name"]} for o in self.opener_choices()
+                             if o["id"] in session["targets"] and o["id"] in resolve_guest_openers(admitted, self.openers)]
+            if not remaining:
+                self.sessions.pop(token, None)
+            return {"ok": ok, "openers": remaining}
 
     async def ring(self):
         if self.closed:

@@ -13,7 +13,7 @@
     <header>
       <div class="door-icon" aria-hidden="true">⌑</div>
       <h1>Digitales Pinpad</h1>
-      <p>Gib deinen Zugangscode ein.</p>
+      <p id="instruction">Gib deinen Zugangscode ein.</p>
     </header>
     <form id="pin-form" autocomplete="off">
       <label class="sr-only" for="pin">Zugangscode</label>
@@ -24,8 +24,12 @@
         <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
         <button type="button" class="subtle" data-key="clear" aria-label="PIN löschen">C</button><button type="button" data-key="0">0</button><button type="button" class="subtle" data-key="back" aria-label="Letzte Ziffer löschen">⌫</button>
       </div>
-      <button class="primary" type="submit" id="open" disabled>Öffnen</button>
+      <button class="primary" type="submit" id="open" disabled>Weiter</button>
     </form>
+    <section id="opener-selection" hidden aria-label="Erlaubte Öffner">
+      <div id="opener-buttons"></div>
+      <button id="back-to-pin" type="button" class="secondary">Zurück zum PIN Pad</button>
+    </section>
     <div class="separator"><span>oder</span></div>
     <button id="bell" type="button" class="secondary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg> Klingeln</button>
     <p id="status" role="status" aria-live="polite"></p>

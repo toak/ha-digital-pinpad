@@ -8,7 +8,7 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from custom_components.digital_pinpad.openers import (
-    bind_legacy_guests, configured_openers, resolve_guest_opener, InvalidOpenerError,
+    bind_legacy_guests, configured_openers, resolve_guest_openers, validate_assignment, InvalidOpenerError,
 )
 from custom_components.digital_pinpad.security import digest_pin
 
@@ -28,11 +28,11 @@ class OpenerTests(unittest.TestCase):
         data = {"guests":[{"id":"old","digest":"hash","expires":123,"remaining":4},
                            {"id":"new","opener":"cover.garage","remaining":None}]}
         self.assertTrue(bind_legacy_guests(data,"lock.front"))
-        self.assertEqual(data["guests"][0],{"id":"old","digest":"hash","expires":123,"remaining":4,"opener":"lock.front"})
+        self.assertEqual(data["guests"][0],{"id":"old","digest":"hash","expires":123,"remaining":4,"opener":"lock.front","openers":["lock.front"]})
         self.assertFalse(bind_legacy_guests(data,"lock.different"))
-        self.assertEqual(resolve_guest_opener(data["guests"][0],("lock.front","cover.garage")),"lock.front")
-        self.assertIsNone(resolve_guest_opener(data["guests"][0],("cover.garage",)))
-        self.assertIsNone(resolve_guest_opener({"id":"missing"},("cover.garage",)))
+        self.assertEqual(resolve_guest_openers(data["guests"][0],("lock.front","cover.garage")),("lock.front",))
+        self.assertEqual(resolve_guest_openers(data["guests"][0],("cover.garage",)),())
+        self.assertEqual(resolve_guest_openers({"id":"missing"},("cover.garage",)),())
 
 
 def import_runtime():
@@ -71,6 +71,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt=cls.__new__(cls)
         self.rt.lock=asyncio.Lock()
         self.rt.closed=False
+        self.rt.sessions={}
         self.rt.openers=("lock.front","cover.garage")
         self.rt.entry=SimpleNamespace(data={"door":"lock.front","bell":"button.bell","additional_openers":["cover.garage"]})
         async def executor(fn,*args):
@@ -87,40 +88,127 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
             {"id":"removed","name":"Removed","digest":digest_pin("112233",salt),"expires":None,"remaining":2,"opener":"lock.removed"}
         ],"log":[]}
 
+    async def open_pin(self, pin, opener=None):
+        auth=await self.rt.authorize(pin,"127.0.0.1","example:8787")
+        if not auth:
+            return False
+        target=opener or auth["openers"][0]["id"]
+        result=await self.rt.unlock(auth["token"],target,"127.0.0.1","example:8787")
+        return bool(result and result["ok"])
+
     async def test_each_pin_dispatches_only_assigned_opener(self):
-        self.assertTrue(await self.rt.unlock("012345"))
+        self.assertTrue(await self.open_pin("012345"))
         self.rt.hass.services.async_call.assert_awaited_once_with("lock","unlock",{"entity_id":"lock.front"},blocking=True)
         self.rt.hass.services.async_call.reset_mock()
-        self.assertTrue(await self.rt.unlock("654321"))
+        self.assertTrue(await self.open_pin("654321"))
         self.rt.hass.services.async_call.assert_awaited_once_with("cover","open_cover",{"entity_id":"cover.garage"},blocking=True)
         self.assertEqual(self.rt.data["guests"][1]["remaining"],1)
         self.assertEqual(self.rt.data["log"][-1]["opener"],"cover.garage")
         self.assertEqual(self.rt.hass.bus.async_fire.call_args.args[1]["opener"],"cover.garage")
 
     async def test_removed_unassigned_expired_and_disabled_fail_closed(self):
-        self.assertFalse(await self.rt.unlock("112233"))
+        self.assertFalse(await self.open_pin("112233"))
         self.assertEqual(self.rt.data["guests"][2]["remaining"],2)
         self.rt.data["guests"][0].pop("opener")
-        self.assertFalse(await self.rt.unlock("012345"))
+        self.assertFalse(await self.open_pin("012345"))
         self.rt.data["guests"][1]["expires"]=time.time()-1
-        self.assertFalse(await self.rt.unlock("654321"))
+        self.assertFalse(await self.open_pin("654321"))
         self.rt.data["enabled"]=False
-        self.assertFalse(await self.rt.unlock("112233"))
+        self.assertFalse(await self.open_pin("112233"))
         self.rt.hass.services.async_call.assert_not_awaited()
 
     async def test_reassign_preserves_credential_and_limits(self):
         before=self.rt.data["guests"][0].copy()
-        await self.rt.set_guest_opener("front","cover.garage")
-        self.assertEqual(self.rt.data["guests"][0],{**before,"opener":"cover.garage"})
-        self.assertTrue(await self.rt.unlock("012345"))
+        await self.rt.set_guest_openers("front",["cover.garage"])
+        self.assertEqual(self.rt.data["guests"][0],{**before,"opener":"cover.garage","openers":["cover.garage"]})
+        self.assertTrue(await self.open_pin("012345"))
         self.rt.hass.services.async_call.assert_awaited_once_with("cover","open_cover",{"entity_id":"cover.garage"},blocking=True)
         with self.assertRaises(InvalidOpenerError):
-            await self.rt.set_guest_opener("front","button.bell")
+            await self.rt.set_guest_openers("front",["button.bell"])
 
     async def test_create_and_bell(self):
-        self.assertEqual(await self.rt.create_guest("Extra",7,1,"000123","cover.garage"),"000123")
+        self.assertEqual(await self.rt.create_guest("Extra",7,1,"000123",["cover.garage"]),"000123")
         self.assertEqual(self.rt.data["guests"][-1]["opener"],"cover.garage")
         with self.assertRaises(InvalidOpenerError):
-            await self.rt.create_guest("Wrong",7,1,"000124","button.bell")
+            await self.rt.create_guest("Wrong",7,1,"000124",["button.bell"])
         self.assertTrue(await self.rt.ring())
         self.rt.hass.services.async_call.assert_awaited_once_with("button","press",{"entity_id":"button.bell"},blocking=True)
+
+    async def test_multi_session_rechecks_permissions_and_consumes_shared_limit(self):
+        await self.rt.set_guest_openers("front",["lock.front","cover.garage"])
+        await self.rt.set_opener_name("lock.front","Haustüre")
+        await self.rt.set_opener_name("cover.garage","Garage")
+        auth=await self.rt.authorize("012345","peer","host")
+        self.assertEqual(auth["openers"],[{"id":"lock.front","name":"Haustüre"},{"id":"cover.garage","name":"Garage"}])
+        self.rt.hass.services.async_call.assert_not_awaited()
+        self.assertEqual(self.rt.data["guests"][0]["remaining"],2)
+        token=auth["token"]
+        for target,peer,host in [("button.bell","peer","host"),("lock.front","other","host"),("lock.front","peer","other")]:
+            self.assertIsNone(await self.rt.unlock(token,target,peer,host))
+        self.rt.hass.services.async_call.assert_not_awaited()
+        first=await self.rt.unlock(token,"lock.front","peer","host")
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["openers"],[{"id":"cover.garage","name":"Garage"}])
+        self.assertIsNone(await self.rt.unlock(token,"lock.front","peer","host"))
+        self.assertTrue((await self.rt.unlock(token,"cover.garage","peer","host"))["ok"])
+        self.assertEqual(self.rt.data["guests"][0]["remaining"],0)
+        self.assertIsNone(await self.rt.unlock(token,"cover.garage","peer","host"))
+        self.assertIsNone(await self.rt.authorize("012345","peer","host"))
+        self.assertEqual(self.rt.hass.services.async_call.await_count,2)
+
+    async def test_session_invalidated_by_changes_and_revocation(self):
+        for mutation in ("permission","disable","expired","removed","revoked"):
+            self.rt.data["enabled"]=True
+            if mutation=="permission":
+                auth=await self.rt.authorize("012345","peer","host")
+                await self.rt.set_guest_openers("front",["cover.garage"])
+                await self.rt.set_guest_openers("front",["lock.front"])
+            elif mutation=="disable":
+                auth=await self.rt.authorize("012345","peer","host")
+                await self.rt.set_enabled(False)
+                await self.rt.set_enabled(True)
+            elif mutation=="expired":
+                auth=await self.rt.authorize("012345","peer","host")
+                self.rt.sessions[auth["token"]]["expires"]=0
+            elif mutation=="removed":
+                auth=await self.rt.authorize("012345","peer","host")
+                self.rt.openers=("cover.garage",)
+            else:
+                self.rt.openers=("lock.front","cover.garage")
+                auth=await self.rt.authorize("012345","peer","host")
+                await self.rt.revoke("front")
+            self.assertIsNone(await self.rt.unlock(auth["token"],"lock.front","peer","host"))
+        self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_alias_validation_and_reset(self):
+        await self.rt.set_opener_name("lock.front","  Haustüre  ")
+        self.assertEqual(self.rt.opener_name("lock.front"),"Haustüre")
+        await self.rt.set_opener_name("lock.front","")
+        self.assertEqual(self.rt.opener_name("lock.front"),"lock.front")
+        with self.assertRaises(ValueError):
+            await self.rt.set_opener_name("lock.front","x"*81)
+        with self.assertRaises(InvalidOpenerError):
+            await self.rt.set_opener_name("button.bell","Bell")
+
+    async def test_validate_selections(self):
+        for invalid in ([],["lock.front","lock.front"],["button.bell"],"lock.front",[{}],None):
+            with self.assertRaises(InvalidOpenerError):
+                validate_assignment(invalid,self.rt.openers)
+        self.assertEqual(validate_assignment(["cover.garage","lock.front"], self.rt.openers),self.rt.openers)
+
+    async def test_no_access_to_other_opener_or_repeated_concurrent_use(self):
+        auth=await self.rt.authorize("012345","peer","host")
+        self.assertEqual([o["id"] for o in auth["openers"]],["lock.front"])
+        self.assertIsNone(await self.rt.unlock(auth["token"],"cover.garage","peer","host"))
+        outcomes=await asyncio.gather(*[self.rt.unlock(auth["token"],"lock.front","peer","host") for _ in range(2)])
+        self.assertEqual(sum(bool(x and x["ok"]) for x in outcomes),1)
+        self.rt.hass.services.async_call.assert_awaited_once()
+
+    async def test_removed_one_of_multiple_does_not_grant_other_targets(self):
+        await self.rt.set_guest_openers("front",["lock.front","cover.garage"])
+        self.rt.openers=("lock.front","button.side")
+        auth=await self.rt.authorize("012345","peer","host")
+        self.assertEqual([o["id"] for o in auth["openers"]],["lock.front"])
+        self.assertIsNone(await self.rt.unlock(auth["token"],"button.side","peer","host"))
+        self.assertIsNone(await self.rt.unlock(auth["token"],"cover.garage","peer","host"))
+        self.rt.hass.services.async_call.assert_not_awaited()

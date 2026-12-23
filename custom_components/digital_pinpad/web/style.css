@@ -21,6 +21,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #66bfa0; outline-
 .keypad .subtle { color: var(--sub); font-size: 17px }
 .primary { display: block; width: 100%; background: var(--accent); color: white; margin-top: 13px }
 .primary:active { background: var(--accent-hover) }
+[hidden] { display: none !important }
+.opener-button { min-height: 58px; padding: 12px; overflow-wrap: anywhere }
+#back-to-pin { margin-top: 16px }
 button:disabled { opacity: .48; cursor: default }
 .separator { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--sub); margin: 15px 0 }
 .separator::before,.separator::after { content: ''; flex: 1; background: var(--line); height: 1px }

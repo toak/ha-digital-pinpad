@@ -20,9 +20,10 @@ _WS_REGISTERED = f"{DOMAIN}_panel_ws_registered"
 
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/admin",
-    vol.Required("action"): vol.In(("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_opener")),
+    vol.Required("action"): vol.In(("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name")),
     vol.Optional("guest_id"): str,
     vol.Optional("opener"): str,
+    vol.Optional("openers"): [str],
     vol.Optional("name"): str,
     vol.Optional("pin"): str,
     vol.Optional("days"): int,
