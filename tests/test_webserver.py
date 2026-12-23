@@ -2,6 +2,7 @@ import ipaddress
 import unittest
 from aiohttp.test_utils import TestClient, TestServer
 from custom_components.digital_pinpad.security import NetworkSettings, parse_network
+from custom_components.digital_pinpad.qr import render_qr_png
 from custom_components.digital_pinpad.webserver import create_app
 
 class WebTests(unittest.IsolatedAsyncioTestCase):
@@ -21,7 +22,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         async def ring():
             self.bell_calls += 1
             return True
-        c = TestClient(TestServer(create_app(net, self.assets, unlock, ring, require_tls=tls)))
+        c = TestClient(TestServer(create_app(net, self.assets, unlock, ring,
+                                            qr_png=render_qr_png(net.origin), require_tls=tls)))
         await c.start_server()
         self.addAsyncCleanup(c.close)
         return c
@@ -78,7 +80,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         # LAN source. Spoofed forwarded headers must not permit any action.
         c = await self.make_client(parse_network(None, 8787, None, self.origin))
         headers = self.headers(**{"X-Forwarded-For": "192.168.178.10"})
-        for path in ("/", "/app.js", "/style.css"):
+        for path in ("/", "/app.js", "/style.css", "/qr", "/qr.png"):
             response = await c.get(path, headers=headers)
             self.assertEqual(response.status, 403)
         for path, body in (("/api/open", {"pin": "01234567"}), ("/api/ring", {})):
@@ -111,3 +113,16 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("frame-ancestors 'none'", resp.headers["Content-Security-Policy"])
         resp = await self.client.get("/api/states", headers=self.headers())
         self.assertEqual(resp.status, 404)
+
+    async def test_qr_page_and_image_read_only(self):
+        response = await self.client.get("/qr", headers=self.headers())
+        self.assertEqual(response.status, 200)
+        self.assertIn(self.origin, await response.text())
+        response = await self.client.get("/qr.png", headers=self.headers())
+        self.assertEqual(response.content_type, "image/png")
+        self.assertEqual(await response.read(), render_qr_png(self.origin))
+        self.assertIn("img-src 'self'", response.headers["Content-Security-Policy"])
+        response = await self.client.get("/qr.png", headers=self.headers(Host="unknown:8787"))
+        self.assertEqual(response.status, 403)
+        self.assertEqual(self.open_calls, [])
+        self.assertEqual(self.bell_calls, 0)

@@ -52,7 +52,7 @@
           "revoke_all": "Revoke all PINs",
           "enable": "Enable / disable door access",
           "activity": "Activity log",
-          "url": "URL for QR code"
+          "url": "Show / download QR code"
         }
       },
       "add_guest": {
@@ -94,8 +94,8 @@
         "description": "{log}"
       },
       "url": {
-        "title": "Guest page",
-        "description": "Use this HTTPS address to create a permanent QR code: {url}"
+        "title": "Guest access QR code",
+        "description": "Guests scan this QR code while connected to the local Wi-Fi. It contains only the URL, never a PIN.\n\n<ha-qr-code data=\"{url}\" scale=\"6\"></ha-qr-code>\n\n[{url}]({url})\n\n[Open printable page]({qr_page}) · [Open / download PNG]({qr_image})"
       }
     },
     "error": {

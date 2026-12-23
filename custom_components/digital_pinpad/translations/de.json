@@ -52,7 +52,7 @@
           "revoke_all": "Alle Gast-PINs widerrufen",
           "enable": "Türzugang aktivieren / deaktivieren",
           "activity": "Aktivitätsprotokoll",
-          "url": "Adresse für QR-Code"
+          "url": "QR-Code anzeigen / herunterladen"
         }
       },
       "add_guest": {
@@ -94,8 +94,8 @@
         "description": "{log}"
       },
       "url": {
-        "title": "Gäste-Webseite",
-        "description": "Erstelle aus dieser HTTPS-Adresse einen permanenten QR-Code: {url}"
+        "title": "QR-Code für den Gästezugang",
+        "description": "Gäste scannen diesen QR-Code im lokalen WLAN. Er enthält nur die URL, keinen PIN.\n\n<ha-qr-code data=\"{url}\" scale=\"6\"></ha-qr-code>\n\n[{url}]({url})\n\n[Druckansicht öffnen]({qr_page}) · [PNG öffnen / herunterladen]({qr_image})"
       }
     },
     "error": {

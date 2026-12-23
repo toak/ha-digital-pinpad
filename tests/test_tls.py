@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from aiohttp import web, ClientSession, TCPConnector
 from custom_components.digital_pinpad.security import NetworkSettings
+from custom_components.digital_pinpad.qr import render_qr_png
 from custom_components.digital_pinpad.webserver import create_app
 
 @unittest.skipUnless(shutil.which("openssl"), "openssl needed for ephemeral test certificate")
@@ -32,7 +33,8 @@ class TLSTest(unittest.IsolatedAsyncioTestCase):
                 return True
             async def ring():
                 return True
-            runner = web.AppRunner(create_app(settings, {"index.html":"keypad","style.css":"","app.js":""},unlock,ring))
+            runner = web.AppRunner(create_app(settings, {"index.html":"keypad","style.css":"","app.js":""},unlock,ring,
+                                              qr_png=render_qr_png(origin)))
             await runner.setup()
             site = web.TCPSite(runner,"127.0.0.1",0,ssl_context=tls)
             await site.start()

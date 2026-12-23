@@ -16,6 +16,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .const import DOMAIN, MAX_GUESTS, MAX_LOG, OPEN_DOMAINS, BELL_DOMAINS
 from .security import (allocate_pin, consume_use, digest_pin, eligible, grant_limits,
                        match_pin, parse_network)
+from .qr import render_qr_png
 from .webserver import create_app
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,8 +60,10 @@ class DigitalPinpad:
             stage = "loading TLS certificate and web files"
             context, assets = await self.hass.async_add_executor_job(
                 prepare_files, cfg["certificate"], cfg["private_key"])
+            stage = "generating guest QR code"
+            qr_png = await self.hass.async_add_executor_job(render_qr_png, self.network.origin)
             stage = f"starting HTTPS listener on {self.network.bind}:{self.network.port}"
-            self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring),
+            self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring, qr_png=qr_png),
                                         access_log=None, shutdown_timeout=2)
             await self.runner.setup()
             site = web.TCPSite(self.runner, self.network.bind, self.network.port, ssl_context=context)

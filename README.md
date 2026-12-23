@@ -2,10 +2,10 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.4** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.1.5** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
-- Permanent guest URL for a printed QR code; six-digit custom or random guest PINs (existing eight-digit grants remain usable).
+- Locally generated QR code in the Configure menu, with printable page and downloadable PNG; six-digit custom or random guest PINs (existing eight-digit grants remain usable).
 - All IPv4 interfaces by default; optional private bind address and client-subnet restrictions, with detected values shown for reference.
 - Configuration and administration from the Home Assistant integration's Configure menu.
 - Optional expiry (1–720 hours or no expiry), optional usage limits and individual/bulk revocation.
@@ -65,7 +65,7 @@ A trusted HTTPS certificate is mandatory even on the guest network. The certific
 Open the integration's **Configure** menu:
 1. **Create guest PIN**: choose a name and a personal six-digit PIN (including leading zeros), or leave the PIN blank for a random one. Avoid obvious codes. Choose duration and opening limit; 0 hours means no expiry, and 0 openings means unlimited. Use both zeros for a PIN that remains valid until revoked. Copy the PIN when shown (it cannot be displayed again). Active duplicate PINs are rejected.
 2. **Enable / disable door access**: check or change whether PIN access is enabled. New installations are enabled by default; no one can open the door before an administrator creates a valid PIN.
-3. **URL for QR code**: copy the URL and generate a static QR code using a trusted offline QR generator. The QR code is just the HTTPS address, never a secret PIN.
+3. **Show / download QR code**: the QR code for your configured HTTPS URL is displayed in Home Assistant. Open the printable page or download the PNG. The QR code is just the HTTPS address, never a secret PIN. The printable page is also available at `/qr`, with the image at `/qr.png`, on the local PIN pad server. Both routes use the same network, TLS and host restrictions as the PIN pad. No external QR service is contacted.
 4. Print the QR code. Guests first join guest Wi-Fi (optionally print a separate Wi-Fi QR), then scan the door URL. They see the keypad and doorbell button.
 5. The PIN is invalid after any configured expiry or exhaustion, or immediately when revoked. Doorbell remains available independently.
 
@@ -95,4 +95,4 @@ Six PIN submissions per source IP and 18 total in five minutes; two bell submiss
 - [ ] Keep ordinary access/egress and a fallback key working if power, Wi-Fi or HA fails.
 
 ## Development
-Python standard library, Home Assistant's aiohttp and voluptuous; no added runtime packages. Core and web API tests can run outside HA with `python -m unittest discover -s tests -v` (requires aiohttp). Real HA installation and its config flow must still be verified before operational use. No real credentials or configuration belong in this repository.
+Python standard library, Home Assistant's aiohttp and voluptuous; no added runtime packages. QR encoding uses the bundled [Project Nayuki QR Code generator v1.8.0](https://github.com/nayuki/QR-Code-generator/tree/v1.8.0) (MIT license; original notices are retained in `vendor/qrcodegen.py`). Core and web API tests can run outside HA with `python -m unittest discover -s tests -v` (requires aiohttp). Real HA installation and its config flow must still be verified before operational use. No real credentials or configuration belong in this repository.

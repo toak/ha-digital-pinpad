@@ -32,3 +32,16 @@ button:disabled { opacity: .48; cursor: default }
 @media (prefers-color-scheme: dark) {
  :root { --bg:#111a16; --card:#19251f; --text:#eaf3ed; --sub:#afc3b6; --line:#33463b; --key:#23352b; --accent:#237747; --accent-hover:#1b643a; --danger:#ffadb2; --success:#86e8ac }
 }
+.qr-page main { text-align: center }
+.qr-page img { width: min(100%, 300px); height: auto; display: block; margin: 20px auto 8px; background: white }
+.qr-page .qr-url { overflow-wrap: anywhere; font-size: 13px }
+.qr-page nav { display: grid; gap: 12px; margin-top: 20px }
+.qr-page nav a { display: block; color: var(--text); border: 1px solid var(--line); padding: 12px; border-radius: 12px; text-decoration: none; font-weight: 650 }
+.qr-page nav a:first-child { background: var(--accent); color: white; border-color: transparent }
+@media print {
+ .qr-page { display: block; margin: 0; padding: 0; min-height: auto; background: white; color: black }
+ .qr-page main { margin: 0 auto; padding: 10mm; box-shadow: none; border: 0; width: auto; background: white; color: black }
+ .qr-page p { color: black }
+ .qr-page img { width: 65mm; height: auto; max-width: 100% }
+ .qr-page nav { display: none }
+}

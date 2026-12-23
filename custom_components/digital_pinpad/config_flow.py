@@ -200,5 +200,6 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="not_running")
         if user_input is not None:
             return self.async_create_entry(title="", data={})
+        url = self.runtime.network.origin
         return self.async_show_form(step_id="url", data_schema=vol.Schema({}),
-            description_placeholders={"url": self.runtime.network.origin + "/"})
+            description_placeholders={"url": url, "qr_page": url + "/qr", "qr_image": url + "/qr.png"})

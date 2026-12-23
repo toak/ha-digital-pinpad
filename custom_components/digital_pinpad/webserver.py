@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from html import escape
 from collections.abc import Awaitable, Callable
 from typing import Any
 from aiohttp import web
@@ -10,7 +11,7 @@ from .security import Limiter, NetworkSettings, valid_pin
 
 HEADERS = {
     "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -21,6 +22,7 @@ HEADERS = {
 def create_app(settings: NetworkSettings, assets: dict[str, str],
                unlock: Callable[[str], Awaitable[bool]],
                ring: Callable[[], Awaitable[bool]], *,
+               qr_png: bytes,
                require_tls: bool = True) -> web.Application:
     attempts = Limiter(individual=6, total=18, window=300)
     # Bell spam must never consume the PIN limiter.
@@ -60,6 +62,19 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
     def result(ok: bool, message: str, status: int = 200):
         return web.json_response({"ok": ok, "message": message}, status=status)
 
+    async def qr_page(_: web.Request) -> web.Response:
+        url = escape(settings.origin, quote=True)
+        return web.Response(content_type="text/html", text=f"""<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital PIN Pad – QR-Code</title><link rel="stylesheet" href="/style.css"></head>
+<body class="qr-page"><main><h1>Haustüre</h1><p>Mit dem WLAN verbinden und QR-Code scannen.</p>
+<img src="/qr.png" alt="QR-Code für {url}"><p class="qr-url">{url}</p>
+<nav><a href="/qr.png" download="digital-pinpad-qr.png">QR-Code herunterladen</a>
+<a href="/">PIN Pad öffnen</a></nav></main></body></html>""")
+
+    async def qr_image(_: web.Request) -> web.Response:
+        return web.Response(body=qr_png, content_type="image/png")
+
     async def open_door(request: web.Request) -> web.Response:
         peer = request.transport.get_extra_info("peername")[0]
         if not attempts.allow(peer):
@@ -96,6 +111,8 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
     app.router.add_get("/", asset("index.html", "text/html"))
     app.router.add_get("/style.css", asset("style.css", "text/css"))
     app.router.add_get("/app.js", asset("app.js", "application/javascript"))
+    app.router.add_get("/qr", qr_page)
+    app.router.add_get("/qr.png", qr_image)
     app.router.add_post("/api/open", open_door)
     app.router.add_post("/api/ring", ring_bell)
     return app
