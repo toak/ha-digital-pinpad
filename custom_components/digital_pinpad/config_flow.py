@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS
+from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS, PANEL_PATH
 from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin
 from .runtime import prepare_files
 
@@ -110,8 +110,14 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if self.runtime is None:
             return self.async_abort(reason="not_running")
         return self.async_show_menu(step_id="init", menu_options=[
-            "add_guest", "view_guests", "revoke_guest", "revoke_all", "enable", "activity", "url"
+            "manage", "add_guest", "view_guests", "revoke_guest", "revoke_all", "enable", "activity", "url"
         ])
+
+    async def async_step_manage(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="manage", data_schema=vol.Schema({}),
+            description_placeholders={"panel_path": "/" + PANEL_PATH})
 
     async def async_step_add_guest(self, user_input=None):
         if self.runtime is None:

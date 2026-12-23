@@ -63,6 +63,7 @@ class DigitalPinpad:
                 prepare_files, cfg["certificate"], cfg["private_key"])
             stage = "generating guest QR code"
             qr_png = await self.hass.async_add_executor_job(render_qr_png, self.network.origin)
+            self.qr_png = qr_png
             stage = f"starting HTTPS listener on {self.network.bind}:{self.network.port}"
             self.runner = web.AppRunner(create_app(self.network, assets, self.unlock, self.ring, qr_png=qr_png),
                                         access_log=None, shutdown_timeout=2)

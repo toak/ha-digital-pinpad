@@ -47,6 +47,7 @@
       "init": {
         "title": "Guest access",
         "menu_options": {
+          "manage": "Open management panel",
           "add_guest": "Create guest PIN",
           "revoke_guest": "View / revoke active PINs",
           "revoke_all": "Revoke all PINs",
@@ -108,6 +109,10 @@
       "view_saved_pin": {
         "title": "Saved guest PIN",
         "description": "Guest PIN: **{pin}**"
+      },
+      "manage": {
+        "title": "Digital PIN Pad",
+        "description": "[Open Digital PIN Pad]({panel_path})\n\nYou can hide the sidebar shortcut in your user profile."
       }
     },
     "error": {

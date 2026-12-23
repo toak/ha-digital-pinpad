@@ -1,0 +1,45 @@
+/* Dependency-free JS smoke test using a minimal web component document stub. */
+const assert=require("node:assert/strict");
+const fs=require("node:fs");const path=require("node:path");const vm=require("node:vm");
+let Panel;
+class HTMLElement {
+  constructor(){this.isConnected=true;}
+  attachShadow(){this.shadowRoot={innerHTML:"",querySelector:()=>null,querySelectorAll:()=>[]};}
+}
+const ctx={HTMLElement,customElements:{get:()=>undefined,define:(name,cls)=>{Panel=cls;}},
+  document:{hidden:false,addEventListener:()=>{},removeEventListener:()=>{}},
+  setTimeout:()=>1,clearTimeout:()=>{},console,window:{confirm:()=>true}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/digital_pinpad/panel.js"),"utf8"),ctx);
+(async()=>{
+  const panel=new Panel();
+  const data={enabled:true,url:"https://door.example.test:8787",qr:"fake",max_days:30,
+    guests:[{id:"id",name:"<script>alert(1)</script>",expires:null,remaining:null,recoverable:true}],activity:[]};
+  const calls=[];
+  panel._hass={user:{is_admin:true},callWS:async(msg)=>{calls.push(msg);
+    if(msg.action==="get")return structuredClone(data);
+    if(msg.action==="reveal")return {pin:"012345"};
+    if(msg.action==="create"){data.guests.push({id:"new",name:msg.name,expires:null,remaining:null,recoverable:true});return {pin:"654321"};}
+    if(msg.action==="set_enabled")data.enabled=msg.enabled;
+    if(msg.action==="revoke")data.guests=data.guests.filter(g=>g.id!==msg.guest_id);
+    if(msg.action==="revoke_all")data.guests=[];
+    return {};
+  }};
+  await panel._load();
+  const html=()=>panel.shadowRoot.innerHTML;
+  assert.ok(html().includes("Guest access"));
+  assert.ok(html().includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(!html().includes("<script>alert(1)</script>"));
+  assert.ok(!html().includes("012345"));
+  await panel._action("reveal","id"); assert.ok(html().includes("012345"));
+  panel._action("hide"); assert.ok(!html().includes("012345"));
+  await panel._action("toggle");assert.equal(panel.data.enabled,false);
+  await panel._mutate("create",{name:"Guest",days:7,uses:0,pin:"654321"},"Created");
+  assert.ok(html().includes("654321"));assert.equal(panel.data.guests.length,2);
+  panel._action("hide");assert.ok(!html().includes("654321"));
+  await panel._action("revoke","new");assert.equal(panel.data.guests.length,1);
+  await panel._action("revoke-all");assert.equal(panel.data.guests.length,0);
+  panel.hass={user:{is_admin:false}};
+  assert.ok(html().includes("Administrator access required"));
+  assert.equal(panel.data,null);
+  console.log("Admin panel JS logic smoke test passed.");
+})().catch(e=>{console.error(e);process.exit(1);});

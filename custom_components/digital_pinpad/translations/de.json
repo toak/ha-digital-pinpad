@@ -47,6 +47,7 @@
       "init": {
         "title": "Gästezugang",
         "menu_options": {
+          "manage": "Verwaltungsoberfläche öffnen",
           "add_guest": "Gast-PIN erstellen",
           "revoke_guest": "Aktive Gast-PINs ansehen / widerrufen",
           "revoke_all": "Alle Gast-PINs widerrufen",
@@ -108,6 +109,10 @@
       "view_saved_pin": {
         "title": "Gespeicherter Gast-PIN",
         "description": "Gast-PIN: **{pin}**"
+      },
+      "manage": {
+        "title": "Digital PIN Pad",
+        "description": "[Verwaltung öffnen]({panel_path})\n\nDen Eintrag in der Seitenleiste kannst du im Benutzerprofil ausblenden."
       }
     },
     "error": {

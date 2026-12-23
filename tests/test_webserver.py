@@ -114,6 +114,13 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         resp = await self.client.get("/api/states", headers=self.headers())
         self.assertEqual(resp.status, 404)
 
+    async def test_guest_server_does_not_expose_admin_panel_or_api(self):
+        for path in ("/digital-pinpad", "/panel.js", "/api/digital_pinpad/panel.js", "/api/websocket"):
+            response = await self.client.get(path, headers=self.headers())
+            self.assertEqual(response.status, 404)
+        response = await self.client.post("/api/digital_pinpad/admin", json={"action": "get"}, headers=self.headers())
+        self.assertEqual(response.status, 404)
+
     async def test_qr_page_and_image_read_only(self):
         response = await self.client.get("/qr", headers=self.headers())
         self.assertEqual(response.status, 200)
