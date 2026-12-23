@@ -4,30 +4,32 @@
     "step": {
       "user": {
         "title": "Local guest access",
-        "description": "The private IPv4 address and local subnet are prefilled when detection is possible. Review both values and edit them if needed (for example, for a separate guest Wi-Fi network). If detection is unavailable or ambiguous, enter both manually. The two actions must be different.",
+        "description": "The service listens on all IPv4 interfaces (0.0.0.0) by default. A bind address and a specific allowed subnet are optional. Without a subnet, only private IPv4 sources are accepted. Detected address: {detected_bind}; detected subnet: {detected_subnet}. Do not expose the port to the Internet. The actions must be different.",
         "data": {
           "door": "Door opener (button, lock or script)",
           "bell": "Doorbell (button or script)",
-          "bind": "Private IPv4 address of HA (auto-filled when possible)",
-          "subnet": "Allowed local IPv4 subnet (CIDR)",
+          "bind": "IPv4 listen address (optional; default 0.0.0.0)",
+          "subnet": "Allowed private IPv4 subnet (optional)",
           "port": "Separate HTTPS port",
           "url": "Guest HTTPS URL including port",
           "certificate": "TLS certificate path",
-          "private_key": "TLS private key path"
+          "private_key": "TLS private key path",
+          "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
         }
       },
       "reconfigure": {
         "title": "Reconfigure Digital PIN Pad",
-        "description": "Review your existing settings. Detected private IPv4 address: {detected_bind}; detected local subnet: {detected_subnet}. Enter the detected values if you want to use them. Existing guest PINs are retained; the allowed subnet only changes if you edit it.",
+        "description": "Review your existing settings. Detected address: {detected_bind}; detected subnet: {detected_subnet}. Use 0.0.0.0 for all IPv4 interfaces and clear the subnet to permit any private IPv4 source. Existing guest PINs are retained.",
         "data": {
           "door": "Door opener (button, lock or script)",
           "bell": "Doorbell (button or script)",
-          "bind": "Private IPv4 address of HA (auto-filled when possible)",
-          "subnet": "Allowed local IPv4 subnet (CIDR)",
+          "bind": "IPv4 listen address (optional; default 0.0.0.0)",
+          "subnet": "Allowed private IPv4 subnet (optional)",
           "port": "Separate HTTPS port",
           "url": "Guest HTTPS URL including port",
           "certificate": "TLS certificate path",
-          "private_key": "TLS private key path"
+          "private_key": "TLS private key path",
+          "additional_hosts": "Additional allowed hostnames (optional, comma-separated)"
         }
       }
     },
@@ -55,11 +57,12 @@
       },
       "add_guest": {
         "title": "Create guest PIN",
-        "description": "An eight-digit random PIN will be shown once.",
+        "description": "Choose a six-digit PIN or leave it blank to generate a random PIN. Avoid easy-to-guess codes. Set validity and maximum openings to 0 for no respective limit.",
         "data": {
           "name": "Guest name",
-          "hours": "Valid for (hours)",
-          "uses": "Maximum openings"
+          "hours": "Valid for (hours; 0 = no expiry)",
+          "uses": "Maximum openings (0 = unlimited)",
+          "pin": "Custom six-digit PIN (optional)"
         }
       },
       "show_pin": {
@@ -96,7 +99,9 @@
       }
     },
     "error": {
-      "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 active guests."
+      "invalid_guest": "Enter a name and a valid duration/number of openings. Maximum 50 active guests.",
+      "invalid_pin": "Enter exactly six digits.",
+      "duplicate_pin": "This PIN already belongs to an active guest."
     },
     "abort": {
       "not_running": "The local HTTPS server is not running. Check the HA logs.",

@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from .const import PIN_LENGTH
+from .const import LEGACY_PIN_LENGTH, PIN_LENGTH
 
 PRIVATE_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"
@@ -21,7 +21,7 @@ def detect_local_network(adapters) -> tuple[str, str] | None:
     """Suggest a private bind address and its actual interface subnet.
 
     Honor HA's enabled adapters, preferring a unique default-route address.
-    Ambiguous or unsuitable configurations require explicit manual input.
+    Ambiguous or unsuitable configurations return no suggestion.
     """
     candidates = set()
     preferred = set()
@@ -51,23 +51,34 @@ def detect_local_network(adapters) -> tuple[str, str] | None:
 class NetworkSettings:
     bind: str
     port: int
-    network: ipaddress.IPv4Network
+    network: ipaddress.IPv4Network | None
     origin: str
     host: str
+    additional_hosts: frozenset[str] = frozenset()
+
+    @property
+    def allowed_hosts(self) -> frozenset[str]:
+        return self.additional_hosts | {self.host}
 
     def allows(self, peer: str) -> bool:
         try:
-            return ipaddress.ip_address(peer) in self.network
-        except ValueError:
+            address = ipaddress.IPv4Address(peer)
+            if self.network is not None:
+                return address in self.network
+            # With no explicit CIDR, accept any private IPv4 source, but never
+            # public, loopback, link-local, IPv6 or carrier-grade NAT addresses.
+            return any(address in p for p in PRIVATE_NETWORKS)
+        except (TypeError, ValueError):
             return False
 
-def parse_network(bind: str, port: int, subnet: str, url: str) -> NetworkSettings:
-    addr = ipaddress.IPv4Address(bind)
-    net = ipaddress.IPv4Network(subnet, strict=True)
-    if not any(addr in p for p in PRIVATE_NETWORKS):
-        raise ValueError("Bind the server to a private IPv4 address.")
-    if not any(net.subnet_of(p) for p in PRIVATE_NETWORKS):
-        raise ValueError("Guest subnet must be private IPv4.")
+def parse_network(bind: str | None, port: int, subnet: str | None, url: str,
+                  additional_hosts: str | None = None) -> NetworkSettings:
+    addr = ipaddress.IPv4Address(bind if bind not in (None, "") else "0.0.0.0")
+    net = ipaddress.IPv4Network(subnet, strict=True) if subnet not in (None, "") else None
+    if not addr.is_unspecified and not any(addr in p for p in PRIVATE_NETWORKS):
+        raise ValueError("Bind to all IPv4 interfaces (0.0.0.0) or a private IPv4 address.")
+    if net is not None and not any(net.subnet_of(p) for p in PRIVATE_NETWORKS):
+        raise ValueError("Allowed subnet must be private IPv4.")
     if not 1024 <= port <= 65535 or port == 8123:
         raise ValueError("Use a dedicated non-privileged port.")
     parsed = urlsplit(url)
@@ -78,10 +89,31 @@ def parse_network(bind: str, port: int, subnet: str, url: str) -> NetworkSetting
     host = parsed.netloc.lower()
     if not re.fullmatch(r"[a-z0-9.-]+:[0-9]+", host):
         raise ValueError("Use an IPv4 address or normal DNS hostname.")
-    return NetworkSettings(str(addr), port, net, f"https://{host}", host)
+    aliases = set()
+    for alias in re.split(r"[,\n]+", additional_hosts or ""):
+        alias = alias.strip().lower()
+        if not alias:
+            continue
+        if len(alias) > 253 or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                                       for label in alias.split(".")):
+            raise ValueError("Additional hosts must be exact DNS names or IPv4 addresses without ports.")
+        aliases.add(f"{alias}:{port}")
+    return NetworkSettings(str(addr), port, net, f"https://{host}", host, frozenset(aliases))
 
 def valid_pin(value: object) -> bool:
+    """Accept current PINs and existing eight-digit grants for compatibility."""
+    return isinstance(value, str) and re.fullmatch(
+        rf"(?:[0-9]{{{PIN_LENGTH}}}|[0-9]{{{LEGACY_PIN_LENGTH}}})", value
+    ) is not None
+
+def valid_new_pin(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(rf"[0-9]{{{PIN_LENGTH}}}", value) is not None
+
+class InvalidPinError(ValueError):
+    """A chosen PIN is not exactly six digits."""
+
+class DuplicatePinError(ValueError):
+    """An active guest already uses the chosen PIN."""
 
 def random_pin() -> str:
     return f"{secrets.randbelow(10**PIN_LENGTH):0{PIN_LENGTH}d}"
@@ -98,8 +130,33 @@ def match_pin(digest: str, guests: list[dict]) -> dict | None:
             result = guest
     return result
 
+def allocate_pin(requested_pin: str | None, salt: str, active_guests: list[dict]) -> tuple[str, str]:
+    """Generate or validate a unique six-digit PIN and return its hash."""
+    manual = requested_pin not in (None, "")
+    if manual and not valid_new_pin(requested_pin):
+        raise InvalidPinError("PIN must be six digits")
+    while True:
+        pin = requested_pin if manual else random_pin()
+        digest = digest_pin(pin, salt)
+        if match_pin(digest, active_guests) is None:
+            return pin, digest
+        if manual:
+            raise DuplicatePinError("PIN already used by an active grant")
+
+def grant_limits(hours: int, uses: int, now: float) -> tuple[float | None, int | None]:
+    """Zero explicitly means no time/use limit; store it as JSON null."""
+    if not isinstance(hours, int) or not isinstance(uses, int) or not 0 <= hours <= 720 or not 0 <= uses <= 500:
+        raise ValueError("Invalid guest limits")
+    return (now + hours * 3600 if hours else None, uses if uses else None)
+
 def eligible(guest: dict | None, now: float) -> bool:
-    return bool(guest and guest["expires"] > now and guest["remaining"] > 0)
+    return bool(guest and (guest["expires"] is None or guest["expires"] > now)
+                and (guest["remaining"] is None or guest["remaining"] > 0))
+
+def consume_use(guest: dict) -> None:
+    """Reserve one finite use. Unlimited grants still require audit logging."""
+    if guest["remaining"] is not None:
+        guest["remaining"] -= 1
 
 class Limiter:
     """Bounded per-source and shared sliding-window limits.

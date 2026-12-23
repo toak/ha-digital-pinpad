@@ -4,8 +4,10 @@ const open = document.querySelector("#open");
 const bell = document.querySelector("#bell");
 const status = document.querySelector("#status");
 let busy = false;
+// New PINs have six digits. Existing eight-digit grants remain usable.
+const validPin = value => /^(?:[0-9]{6}|[0-9]{8})$/.test(value);
 function update() {
-  open.disabled = busy || !/^[0-9]{8}$/.test(pin.value);
+  open.disabled = busy || !validPin(pin.value);
 }
 function show(message, type) {
   status.textContent = message;
@@ -32,7 +34,7 @@ async function post(path, data) {
 }
 document.querySelector("#pin-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if (busy || !/^[0-9]{8}$/.test(pin.value)) return;
+  if (busy || !validPin(pin.value)) return;
   busy = true;
   const code = pin.value; pin.value = ""; update();
   show("Zugang wird geprüft …", "");

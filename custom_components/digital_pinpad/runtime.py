@@ -14,7 +14,8 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import DOMAIN, MAX_GUESTS, MAX_LOG, OPEN_DOMAINS, BELL_DOMAINS
-from .security import digest_pin, eligible, match_pin, parse_network, random_pin
+from .security import (allocate_pin, consume_use, digest_pin, eligible, grant_limits,
+                       match_pin, parse_network)
 from .webserver import create_app
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,11 +44,12 @@ class DigitalPinpad:
         stage = "validating network settings"
         try:
             cfg = self.entry.data
-            self.network = parse_network(cfg["bind"], cfg["port"], cfg["subnet"], cfg["url"])
+            self.network = parse_network(cfg.get("bind"), cfg["port"], cfg.get("subnet"), cfg["url"],
+                                         cfg.get("additional_hosts"))
             stage = "loading guest storage"
             self.data = await self.store.async_load()
             if self.data is None:
-                self.data = {"salt": secrets.token_hex(32), "enabled": False, "guests": [], "log": []}
+                self.data = {"salt": secrets.token_hex(32), "enabled": True, "guests": [], "log": []}
                 await self.store.async_save(self.data)
             # Corrupt/unexpected stored data must not start a door service.
             if (not isinstance(self.data["enabled"], bool) or
@@ -99,22 +101,20 @@ class DigitalPinpad:
             self.append_log(data, "enabled" if enabled else "disabled", "Admin")
             await self.write(data)
 
-    async def create_guest(self, name, hours, uses):
-        if not name.strip() or not 1 <= hours <= 720 or not 1 <= uses <= 500:
+    async def create_guest(self, name, hours, uses, requested_pin=None):
+        if not name.strip():
             raise ValueError("Invalid guest settings")
         async with self.lock:
+            expires, remaining = grant_limits(hours, uses, time.time())
             data = copy.deepcopy(self.data)
             # Expired / exhausted grants are discarded automatically.
             data["guests"] = [g for g in data["guests"] if eligible(g, time.time())]
             if len(data["guests"]) >= MAX_GUESTS:
                 raise ValueError("Too many active guests")
-            while True:
-                pin = random_pin()
-                digest = await self.hass.async_add_executor_job(digest_pin, pin, data["salt"])
-                if match_pin(digest, data["guests"]) is None:
-                    break
+            pin, digest = await self.hass.async_add_executor_job(
+                allocate_pin, requested_pin, data["salt"], data["guests"])
             guest = {"id": secrets.token_hex(12), "name": name.strip()[:60],
-                     "digest": digest, "expires": time.time()+hours*3600, "remaining": uses}
+                     "digest": digest, "expires": expires, "remaining": remaining}
             data["guests"].append(guest)
             self.append_log(data, "created", guest["name"])
             await self.write(data)
@@ -162,7 +162,7 @@ class DigitalPinpad:
                 return False
             # Reserve the use before issuing a physical command. No refund on
             # ambiguous failure: it could have opened despite a service error.
-            admitted["remaining"] -= 1
+            consume_use(admitted)
             self.append_log(data, "opening_requested", admitted["name"])
             await self.write(data)
             ok = False

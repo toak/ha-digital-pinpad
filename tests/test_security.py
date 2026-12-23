@@ -1,7 +1,9 @@
 import time
 import unittest
 from custom_components.digital_pinpad.security import (
-    detect_local_network, parse_network, valid_pin, random_pin, digest_pin, eligible, match_pin, Limiter
+    allocate_pin, consume_use, detect_local_network, DuplicatePinError, grant_limits,
+    InvalidPinError, parse_network, valid_new_pin, valid_pin, random_pin, digest_pin,
+    eligible, match_pin, Limiter
 )
 
 def adapter(address, prefix, *, enabled=True, default=False):
@@ -66,7 +68,9 @@ class SecurityTests(unittest.TestCase):
 
     def test_bad_network_settings(self):
         for args in [
-            ("0.0.0.0", 8787, "192.168.30.0/24", "https://door.example.net:8787"),
+            ("127.0.0.1", 8787, "192.168.30.0/24", "https://door.example.net:8787"),
+            ("8.8.8.8", 8787, "", "https://door.example.net:8787"),
+            ("::", 8787, "", "https://door.example.net:8787"),
             ("192.168.10.20", 8787, "0.0.0.0/0", "https://door.example.net:8787"),
             ("192.168.10.20", 8787, "192.168.30.0/24", "http://door.example.net:8787"),
             ("192.168.10.20", 8787, "192.168.30.0/24", "https://door.example.net:9999"),
@@ -76,8 +80,39 @@ class SecurityTests(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 parse_network(*args)
 
+    def test_default_listen_all_private_clients(self):
+        for bind in (None, "", "0.0.0.0"):
+            for subnet in (None, ""):
+                settings = parse_network(bind, 8787, subnet, "https://door.example.net:8787")
+                self.assertEqual(settings.bind, "0.0.0.0")
+                self.assertIsNone(settings.network)
+                for peer in ("192.168.178.21", "192.168.30.15", "10.4.0.1", "172.16.0.1", "172.31.255.254"):
+                    with self.subTest(peer=peer):
+                        self.assertTrue(settings.allows(peer))
+                for peer in ("8.8.8.8", "172.32.0.1", "100.64.0.1", "127.0.0.1", "169.254.1.1", "::1", "::ffff:192.168.1.1", "invalid"):
+                    with self.subTest(peer=peer):
+                        self.assertFalse(settings.allows(peer))
+
+    def test_wildcard_listen_with_explicit_subnet(self):
+        settings = parse_network("0.0.0.0", 8787, "192.168.178.0/24", "https://door.example.net:8787")
+        self.assertEqual(settings.bind, "0.0.0.0")
+        self.assertTrue(settings.allows("192.168.178.42"))
+        self.assertFalse(settings.allows("192.168.30.42"))
+        self.assertFalse(settings.allows("8.8.8.8"))
+
+    def test_specific_bind_with_default_private_clients(self):
+        settings = parse_network("192.168.178.21", 8787, "", "https://door.example.net:8787")
+        self.assertEqual(settings.bind, "192.168.178.21")
+        self.assertTrue(settings.allows("10.1.2.3"))
+        self.assertFalse(settings.allows("8.8.8.8"))
+
     def test_pin_validity_and_hash(self):
         pin = random_pin()
+        self.assertEqual(len(pin), 6)
+        self.assertTrue(valid_new_pin(pin))
+        self.assertTrue(valid_new_pin("012345"))
+        self.assertFalse(valid_new_pin("01234567"))
+        self.assertTrue(valid_pin("01234567"))
         self.assertTrue(valid_pin(pin))
         self.assertFalse(valid_pin(12345678))
         self.assertFalse(valid_pin("1234567"))
@@ -95,6 +130,49 @@ class SecurityTests(unittest.TestCase):
         self.assertFalse(eligible(guest, time.time()))
         guest["remaining"] = 1
         self.assertFalse(eligible(guest, time.time()+61))
+
+    def test_custom_pin_and_duplicate(self):
+        salt = "aa" * 32
+        pin, hashed = allocate_pin("012345", salt, [])
+        self.assertEqual(pin, "012345")
+        self.assertEqual(hashed, digest_pin(pin, salt))
+        self.assertNotEqual(pin, hashed)
+        with self.assertRaises(DuplicatePinError):
+            allocate_pin(pin, salt, [{"digest": hashed}])
+        for value in ("123", "01234567", "１２３４５６", "abcdef"):
+            with self.assertRaises(InvalidPinError):
+                allocate_pin(value, salt, [])
+        generated, digest = allocate_pin("", salt, [{"digest": hashed}])
+        self.assertTrue(valid_new_pin(generated))
+        self.assertNotEqual(digest, hashed)
+
+    def test_permanent_and_finite_grants(self):
+        now = 1000
+        expiry, uses = grant_limits(0, 0, now)
+        self.assertIsNone(expiry)
+        self.assertIsNone(uses)
+        guest = {"expires": expiry, "remaining": uses}
+        self.assertTrue(eligible(guest, 10**12))
+        consume_use(guest)
+        self.assertIsNone(guest["remaining"])
+        expiry, uses = grant_limits(1, 0, now)
+        self.assertFalse(eligible({"expires": expiry, "remaining": uses}, now+3601))
+        expiry, uses = grant_limits(0, 1, now)
+        guest = {"expires": expiry, "remaining": uses}
+        self.assertTrue(eligible(guest, 10**12))
+        consume_use(guest)
+        self.assertFalse(eligible(guest, 10**12))
+        for hours, uses in ((-1, 0), (0, -1), (721, 0), (0, 501)):
+            with self.assertRaises(ValueError):
+                grant_limits(hours, uses, now)
+
+    def test_explicit_aliases_only(self):
+        settings = parse_network(None, 8787, None, "https://door.example.net:8787", "homeassistant, HOMEASSISTANT.fritz.box\n192.168.178.21")
+        self.assertEqual(settings.allowed_hosts, {"door.example.net:8787", "homeassistant:8787", "homeassistant.fritz.box:8787", "192.168.178.21:8787"})
+        self.assertEqual(settings.origin, "https://door.example.net:8787")
+        for alias in ("*.example.net", "https://example.net", "homeassistant:8123", "homeassistant/path", "evil..test"):
+            with self.assertRaises(ValueError):
+                parse_network(None, 8787, None, "https://door.example.net:8787", alias)
 
     def test_rate_limit(self):
         now = [0]

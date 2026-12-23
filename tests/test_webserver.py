@@ -1,7 +1,7 @@
 import ipaddress
 import unittest
 from aiohttp.test_utils import TestClient, TestServer
-from custom_components.digital_pinpad.security import NetworkSettings
+from custom_components.digital_pinpad.security import NetworkSettings, parse_network
 from custom_components.digital_pinpad.webserver import create_app
 
 class WebTests(unittest.IsolatedAsyncioTestCase):
@@ -17,7 +17,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
     async def make_client(self, net, tls=False):
         async def unlock(pin):
             self.open_calls.append(pin)
-            return pin == "01234567"
+            return pin in ("012345", "01234567")
         async def ring():
             self.bell_calls += 1
             return True
@@ -36,6 +36,11 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.open_calls, ["01234567"])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
 
+    async def test_six_digit_open(self):
+        response = await self.client.post("/api/open", json={"pin":"012345"}, headers=self.headers())
+        self.assertEqual(response.status, 200)
+        self.assertEqual(self.open_calls, ["012345"])
+
     async def test_wrong_and_malformed_pin(self):
         for body in [{"pin":"11111111"}, {"pin":"123"}, {"pin":"01234567", "entity":"lock.test"}]:
             response = await self.client.post("/api/open", json=body, headers=self.headers())
@@ -48,11 +53,39 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 403)
         self.assertEqual(self.open_calls, [])
 
+    async def test_alternate_host_and_same_origin_only(self):
+        net = NetworkSettings("127.0.0.1", 8787, ipaddress.ip_network("127.0.0.0/8"), self.origin, self.host,
+                              frozenset({"homeassistant:8787"}))
+        c = await self.make_client(net)
+        alias_headers = {"Host": "homeassistant:8787", "Origin": "https://homeassistant:8787"}
+        self.assertEqual((await c.get("/", headers=alias_headers)).status, 200)
+        bad = alias_headers | {"Origin": self.origin}
+        self.assertEqual((await c.post("/api/open", json={"pin":"012345"}, headers=bad)).status, 403)
+        bad = alias_headers | {"Host": "unknown:8787"}
+        self.assertEqual((await c.post("/api/open", json={"pin":"012345"}, headers=bad)).status, 403)
+        self.assertEqual(self.open_calls, [])
+        self.assertEqual((await c.post("/api/open", json={"pin":"012345"}, headers=alias_headers)).status, 200)
+        self.assertEqual(self.open_calls, ["012345"])
+
     async def test_no_forwarded_ip_bypass(self):
         different_net = NetworkSettings("127.0.0.1", 8787, ipaddress.ip_network("192.168.30.0/24"), self.origin, self.host)
         c = await self.make_client(different_net)
         response = await c.get("/", headers=self.headers(**{"X-Forwarded-For":"192.168.30.15"}))
         self.assertEqual(response.status, 403)
+
+    async def test_default_filter_applies_to_all_routes(self):
+        # TestServer connects from loopback, which is not an allowed private
+        # LAN source. Spoofed forwarded headers must not permit any action.
+        c = await self.make_client(parse_network(None, 8787, None, self.origin))
+        headers = self.headers(**{"X-Forwarded-For": "192.168.178.10"})
+        for path in ("/", "/app.js", "/style.css"):
+            response = await c.get(path, headers=headers)
+            self.assertEqual(response.status, 403)
+        for path, body in (("/api/open", {"pin": "01234567"}), ("/api/ring", {})):
+            response = await c.post(path, headers=headers, json=body)
+            self.assertEqual(response.status, 403)
+        self.assertEqual(self.open_calls, [])
+        self.assertEqual(self.bell_calls, 0)
 
     async def test_tls_required(self):
         c = await self.make_client(self.net, tls=True)

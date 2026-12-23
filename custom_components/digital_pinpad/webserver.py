@@ -35,11 +35,12 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
             return web.Response(status=403, text="Nicht erreichbar", headers=HEADERS)
         if require_tls and not request.secure:
             return web.Response(status=403, text="HTTPS nötig", headers=HEADERS)
-        if request.headers.get("Host", "").lower() != settings.host:
+        host = request.headers.get("Host", "").lower()
+        if host not in settings.allowed_hosts:
             return web.Response(status=403, text="Falscher Host", headers=HEADERS)
         # No proxy trust: forwarded headers cannot bypass the actual socket peer.
         if request.method == "POST":
-            if request.headers.get("Origin") != settings.origin:
+            if request.headers.get("Origin") != f"https://{host}":
                 return web.Response(status=403, text="Nicht erlaubt", headers=HEADERS)
         try:
             response = await handler(request)

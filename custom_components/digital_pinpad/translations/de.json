@@ -4,30 +4,32 @@
     "step": {
       "user": {
         "title": "Lokaler Gästezugang",
-        "description": "Die private IPv4-Adresse und das lokale Subnetz werden nach Möglichkeit automatisch vorbelegt. Prüfe beide Werte; bei Bedarf kannst du sie ändern (z. B. für ein separates Gäste-WLAN). Wenn keine eindeutige Erkennung möglich ist, trage beide manuell ein. Die beiden Aktionen müssen verschieden sein.",
+        "description": "Standardmäßig lauscht der Dienst auf allen IPv4-Schnittstellen (0.0.0.0). Das Bind-IP-Feld und ein bestimmtes erlaubtes Subnetz sind optional. Ohne Subnetz wird nur privater IPv4-Verkehr akzeptiert. Erkannte Adresse: {detected_bind}; erkanntes Subnetz: {detected_subnet}. Kein Port-Forwarding ins Internet einrichten. Die beiden Aktionen müssen verschieden sein.",
         "data": {
           "door": "Türöffner (Button, Schloss oder Script)",
           "bell": "Klingel (Button oder Script)",
-          "bind": "Private IPv4-Adresse von HA (automatisch vorbelegt)",
-          "subnet": "Erlaubtes lokales IPv4-Subnetz (CIDR)",
+          "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
+          "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
           "url": "HTTPS-Adresse inklusive Port",
           "certificate": "Pfad zum TLS-Zertifikat",
-          "private_key": "Pfad zum privaten TLS-Schlüssel"
+          "private_key": "Pfad zum privaten TLS-Schlüssel",
+          "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
         }
       },
       "reconfigure": {
         "title": "Digital PIN Pad neu konfigurieren",
-        "description": "Prüfe deine bisherigen Einstellungen. Erkannte private IPv4-Adresse: {detected_bind}; erkanntes lokales Subnetz: {detected_subnet}. Übernimm die erkannten Werte bei Bedarf manuell. Bestehende Gast-PINs bleiben erhalten; eine Änderung des erlaubten Subnetzes erfolgt nur durch deine Eingabe.",
+        "description": "Prüfe deine bisherigen Einstellungen. Erkannte Adresse: {detected_bind}; erkanntes Subnetz: {detected_subnet}. Verwende 0.0.0.0 für alle IPv4-Schnittstellen und lasse das Subnetz leer, um alle privaten IPv4-Quellen zu erlauben. Bestehende Gast-PINs bleiben erhalten.",
         "data": {
           "door": "Türöffner (Button, Schloss oder Script)",
           "bell": "Klingel (Button oder Script)",
-          "bind": "Private IPv4-Adresse von HA (automatisch vorbelegt)",
-          "subnet": "Erlaubtes lokales IPv4-Subnetz (CIDR)",
+          "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
+          "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
           "url": "HTTPS-Adresse inklusive Port",
           "certificate": "Pfad zum TLS-Zertifikat",
-          "private_key": "Pfad zum privaten TLS-Schlüssel"
+          "private_key": "Pfad zum privaten TLS-Schlüssel",
+          "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
         }
       }
     },
@@ -55,11 +57,12 @@
       },
       "add_guest": {
         "title": "Gast-PIN erstellen",
-        "description": "Ein zufälliger achtstelliger PIN wird einmal angezeigt.",
+        "description": "Wähle einen sechsstelligen PIN oder lasse das Feld leer, um einen zufälligen PIN zu erzeugen. Verwende keine leicht zu erratenden Codes. Setze Stunden und maximale Öffnungen auf 0, wenn du jeweils kein Limit möchtest.",
         "data": {
           "name": "Name des Gastes",
-          "hours": "Gültig für (Stunden)",
-          "uses": "Maximale Türöffnungen"
+          "hours": "Gültig für (Stunden; 0 = unbegrenzt)",
+          "uses": "Maximale Türöffnungen (0 = unbegrenzt)",
+          "pin": "Eigener sechsstelliger PIN (optional)"
         }
       },
       "show_pin": {
@@ -96,7 +99,9 @@
       }
     },
     "error": {
-      "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 aktive Gäste."
+      "invalid_guest": "Bitte einen Namen und eine gültige Dauer/Nutzung eingeben. Maximal 50 aktive Gäste.",
+      "invalid_pin": "Der PIN muss aus genau sechs Ziffern bestehen.",
+      "duplicate_pin": "Dieser PIN ist bereits für einen aktiven Gast vergeben."
     },
     "abort": {
       "not_running": "Der lokale HTTPS-Server läuft nicht. Prüfe das HA-Protokoll.",
