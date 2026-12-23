@@ -1,0 +1,14 @@
+{
+  "domain": "digital_pinpad",
+  "name": "Digital PIN Pad",
+  "codeowners": [
+    "@toak"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/toak/ha-digital-pinpad",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.1.1",
+  "issue_tracker": "https://github.com/toak/ha-digital-pinpad/issues"
+}

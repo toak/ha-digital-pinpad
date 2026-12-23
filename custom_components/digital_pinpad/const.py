@@ -1,5 +1,5 @@
 """Constants."""
-DOMAIN = "guest_access"
+DOMAIN = "digital_pinpad"
 PIN_LENGTH = 8
 MAX_GUESTS = 50
 MAX_LOG = 200

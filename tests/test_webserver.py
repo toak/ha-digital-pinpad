@@ -1,8 +1,8 @@
 import ipaddress
 import unittest
 from aiohttp.test_utils import TestClient, TestServer
-from custom_components.guest_access.security import NetworkSettings
-from custom_components.guest_access.webserver import create_app
+from custom_components.digital_pinpad.security import NetworkSettings
+from custom_components.digital_pinpad.webserver import create_app
 
 class WebTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

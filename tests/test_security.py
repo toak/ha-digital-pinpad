@@ -1,6 +1,6 @@
 import time
 import unittest
-from custom_components.guest_access.security import (
+from custom_components.digital_pinpad.security import (
     parse_network, valid_pin, random_pin, digest_pin, eligible, match_pin, Limiter
 )
 

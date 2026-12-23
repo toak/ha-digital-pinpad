@@ -30,7 +30,7 @@ def setup_schema():
 def local_time(timestamp):
     return dt_util.as_local(datetime.fromtimestamp(timestamp, timezone.utc)).strftime("%d.%m.%Y %H:%M")
 
-class GuestAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input=None):
@@ -52,7 +52,7 @@ class GuestAccessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except (OSError, ValueError):
                     errors["base"] = "invalid_certificate"
             if not errors:
-                return self.async_create_entry(title="Guest Access", data=user_input)
+                return self.async_create_entry(title="Digital PIN Pad", data=user_input)
         return self.async_show_form(step_id="user", data_schema=setup_schema(), errors=errors)
 
     @staticmethod

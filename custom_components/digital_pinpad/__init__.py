@@ -1,9 +1,9 @@
-"""Guest Access integration."""
+"""Digital PIN Pad integration."""
 from .const import DOMAIN
 
 async def async_setup_entry(hass, entry):
-    from .runtime import GuestAccess
-    runtime = GuestAccess(hass, entry)
+    from .runtime import DigitalPinpad
+    runtime = DigitalPinpad(hass, entry)
     await runtime.start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
     return True

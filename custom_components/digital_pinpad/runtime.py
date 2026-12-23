@@ -28,7 +28,7 @@ def prepare_files(cert: str, key: str):
               for name in ("index.html", "style.css", "app.js")}
     return context, assets
 
-class GuestAccess:
+class DigitalPinpad:
     def __init__(self, hass, entry):
         self.hass = hass
         self.entry = entry
@@ -61,7 +61,7 @@ class GuestAccess:
             await site.start()
         except Exception as exc:
             await self.close()
-            raise ConfigEntryNotReady("Guest Access could not start: check bind IP, port, TLS certificate and storage.") from exc
+            raise ConfigEntryNotReady("Digital PIN Pad could not start: check bind IP, port, TLS certificate and storage.") from exc
         self.stop_listener = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.on_stop)
 
     async def on_stop(self, _event):
@@ -160,13 +160,13 @@ class GuestAccess:
             try:
                 ok = await self.dispatch(self.entry.data["door"], OPEN_DOMAINS)
             except Exception:
-                _LOGGER.warning("Guest Access door action did not return success")
+                _LOGGER.warning("Digital PIN Pad door action did not return success")
             final = copy.deepcopy(self.data)
             self.append_log(final, "opening_dispatched" if ok else "opening_failed", admitted["name"])
             try:
                 await self.write(final)
             except Exception:
-                _LOGGER.error("Guest Access could not persist door outcome")
+                _LOGGER.error("Digital PIN Pad could not persist door outcome")
             self.hass.bus.async_fire(f"{DOMAIN}_opening", {"guest": admitted["name"], "dispatched": ok})
             return ok
 

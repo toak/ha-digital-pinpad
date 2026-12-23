@@ -1,8 +1,12 @@
-# Guest Access for Home Assistant
+# Digital PIN Pad for Home Assistant
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.0** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This initial release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.1.1** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+
+## Upgrading from this project's old name
+
+Version 0.1.1 renames this project from Guest Access to Digital PIN Pad and uses its own distinct Home Assistant domain, `digital_pinpad`. If you installed version 0.1.0 of this project, disable its PIN access, remove that integration entry and remove its old HACS installation before installing this version. Set up the new integration, recreate guest PINs and update event-based automations to use the new event names below. Existing PINs are not migrated between domains. Do not remove any unrelated integration named Guest Access.
 
 ## Features
 - Permanent guest URL for a printed QR code; eight-digit random guest PINs.
@@ -20,11 +24,11 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 
 ### HACS
 1. Open HACS → three-dot menu → Custom repositories.
-2. Add `https://github.com/toak/ha-guest-access` as **Integration**.
-3. Download Guest Access and restart Home Assistant.
-4. Open **Settings → Devices & services → Add integration → Guest Access**.
+2. Add `https://github.com/toak/ha-digital-pinpad` as **Integration**.
+3. Download Digital PIN Pad and restart Home Assistant.
+4. Open **Settings → Devices & services → Add integration → Digital PIN Pad**.
 
-If HACS installation is unavailable, copy the folder `custom_components/guest_access` from this repository into `/config/custom_components/` and restart HA.
+If HACS installation is unavailable, copy the folder `custom_components/digital_pinpad` from this repository into `/config/custom_components/` and restart HA.
 
 ### Example configuration — replace the addresses with your own
 
@@ -45,7 +49,7 @@ If HA is installed in a container, the specified private IP must exist within HA
 
 ### TLS, DNS and guest network
 
-A trusted HTTPS certificate is mandatory even on the guest network. The certificate must match the name used by the phone, cover the full trust chain, and remain within its validity period. A publicly trusted certificate issued through a DNS challenge can work with an internal-only DNS record; no HTTP port forwarding is required. An internal CA only works for guests whose phones trust it. Do not ask guests to bypass browser certificate warnings. The integration does not issue or renew certificates; use your existing TLS setup and restart/reload Guest Access after renewal. If you have no suitable domain/certificate, establish that first. Never send or commit your certificate private key.
+A trusted HTTPS certificate is mandatory even on the guest network. The certificate must match the name used by the phone, cover the full trust chain, and remain within its validity period. A publicly trusted certificate issued through a DNS challenge can work with an internal-only DNS record; no HTTP port forwarding is required. An internal CA only works for guests whose phones trust it. Do not ask guests to bypass browser certificate warnings. The integration does not issue or renew certificates; use your existing TLS setup and restart/reload Digital PIN Pad after renewal. If you have no suitable domain/certificate, establish that first. Never send or commit your certificate private key.
 
 - Configure local DNS so the HTTPS name resolves to your HA private IP for guest devices.
 - Allow TCP **8787** from the guest subnet to HA's exact private IP in your router/firewall.
@@ -63,11 +67,11 @@ Open the integration's **Configure** menu:
 4. Print the QR code. Guests first join guest Wi-Fi (optionally print a separate Wi-Fi QR), then scan the door URL. They see the keypad and doorbell button.
 5. The PIN is invalid after expiry/exhaustion or immediately when revoked. Doorbell remains available independently.
 
-Use the activity menu to view the recent operations. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. Remove the integration to stop the server and delete its local credentials; changing the bind IP/targets in v0.1 requires reinstallation, which discards existing PINs.
+Use the activity menu to view the recent operations. Individual revoke displays the expiry and uses remaining before revocation. Bulk revoke requires its confirmation checkbox. Remove the integration to stop the server and delete its local credentials; changing the bind IP/targets in v0.1.x requires reinstallation, which discards existing PINs.
 
 ## Automation events
-- `guest_access_opening` with `guest` and `dispatched` (boolean): issued/failed door command; not a physical confirmation.
-- `guest_access_bell` with `dispatched` (boolean): results of bell action.
+- `digital_pinpad_opening` with `guest` and `dispatched` (boolean): issued/failed door command; not a physical confirmation.
+- `digital_pinpad_bell` with `dispatched` (boolean): results of bell action.
   
 Create automations such as sending a mobile notification; do not make an event trigger a second door opening. The door opener is called by the integration itself.
 

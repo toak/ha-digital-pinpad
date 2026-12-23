@@ -7,8 +7,8 @@ import subprocess
 import tempfile
 import unittest
 from aiohttp import web, ClientSession, TCPConnector
-from custom_components.guest_access.security import NetworkSettings
-from custom_components.guest_access.webserver import create_app
+from custom_components.digital_pinpad.security import NetworkSettings
+from custom_components.digital_pinpad.webserver import create_app
 
 @unittest.skipUnless(shutil.which("openssl"), "openssl needed for ephemeral test certificate")
 class TLSTest(unittest.IsolatedAsyncioTestCase):
