@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.3.1** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.3.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -12,7 +12,7 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - Configure multiple opening targets (e.g. entrance and garage), and assign one or more openers per PIN with custom guest-facing names. Change assignments in the administrator panel.
 - Optional expiry (1–30 days or no expiry), optional usage limits and individual/bulk revocation.
 - Separate **Klingeln** action without PIN.
-- Optional notifications to one or more configured Home Assistant notify entities whenever a valid PIN is used to request an opening.
+- Optional notifications to one or more configured Home Assistant notify entities whenever a valid PIN is used to request an opening, plus optional alerts on rejected PINs.
 - Requests accepted from private IPv4 source addresses, optionally restricted to one explicitly allowed subnet; no forwarded IP headers.
 - Dedicated port, TLS required, no Home Assistant access tokens in the browser, no CORS, exact host allow-list and matching origin checks.
 - Memory-hard PIN hashing; request limits before PIN verification; no PINs in the audit log.
@@ -38,6 +38,7 @@ If HACS installation is unavailable, copy the folder `custom_components/digital_
 | Additional openers (optional) | `cover.garage_door`, `button.side_door` |
 | Doorbell | `script.guest_ring_bell` (or button) |
 | PIN usage notification recipients (optional) | `notify.phone_one`, `notify.phone_two` |
+| Notify on invalid or expired PINs | Off by default |
 | IPv4 listen address (optional) | `0.0.0.0` (default; all IPv4 interfaces) |
 | Allowed private IPv4 subnet (optional) | Blank (default; any private IPv4 source) |
 | HTTPS port | `8787` |
@@ -55,7 +56,7 @@ Use the guest URL as the primary QR-code address. Additional exact hostnames are
 
 In the initial configuration or **Reconfigure**, select one or more **PIN usage notification recipients** (Home Assistant `notify.*` entities supporting `notify.send_message`). Leave the field empty to disable these notifications. Existing installations have notifications disabled until recipients are selected. No additional automation or script is required.
 
-Each authorized opening request that consumes a PIN use triggers a background notification. The title is Digital PIN Pad; the message names the guest and the opener (using its custom display name when set), for example, “Family used a PIN to request opening: Entrance.” The actual PIN and session token are never included. Simply verifying a PIN, entering a wrong PIN or ringing the bell does not send this notification. Each requested opener produces its own alert, even if a physical command subsequently fails. Notification delivery is independent of the opener command and depends on the selected notify integration; an offline phone or failed notification must not prevent access. Existing doorbell notification scripts are unaffected.
+Each authorized opening request that consumes a PIN use triggers a background notification. The title is Digital PIN Pad; the message names the guest and the opener (using its custom display name when set), for example, “Family used a PIN to request opening: Entrance.” The actual PIN and session token are never included. Simply verifying a valid PIN or ringing the bell does not send this notification. Enable **Notify on invalid or expired PINs** to alert the same configured recipients whenever a well-formed PIN is checked and rejected because it is unknown, expired, or exhausted. The message is generic and never contains the entered PIN, guest identity, or source IP. This setting defaults to off, including on upgrade. Malformed requests, disabled access, and requests blocked before PIN verification by the existing per-source/global rate limits do not send these alerts. Each requested opener produces its own alert, even if a physical command subsequently fails. Notification delivery is independent of the opener command and depends on the selected notify integration; an offline phone or failed notification must not prevent access. Existing doorbell notification scripts are unaffected.
 
 ### Multiple openers (e.g. entrance and garage)
 

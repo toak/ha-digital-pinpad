@@ -10,6 +10,7 @@
           "additional_openers": "Weitere Öffner (optional; z. B. Garagentor)",
           "bell": "Klingel (Button oder Script)",
           "notification_targets": "Empfänger für PIN-Benachrichtigungen (optional)",
+          "notify_invalid_pin": "Auch bei ungültigen oder abgelaufenen PINs benachrichtigen",
           "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
@@ -20,7 +21,8 @@
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
         },
         "data_description": {
-          "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren."
+          "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung und optional bei abgelehnten PINs benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren.",
+          "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus."
         }
       },
       "reconfigure": {
@@ -31,6 +33,7 @@
           "additional_openers": "Weitere Öffner (optional; z. B. Garagentor)",
           "bell": "Klingel (Button oder Script)",
           "notification_targets": "Empfänger für PIN-Benachrichtigungen (optional)",
+          "notify_invalid_pin": "Auch bei ungültigen oder abgelaufenen PINs benachrichtigen",
           "bind": "IPv4-Bind-Adresse (optional; Standard 0.0.0.0)",
           "subnet": "Erlaubtes privates IPv4-Subnetz (optional)",
           "port": "Separater HTTPS-Port",
@@ -41,7 +44,8 @@
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)"
         },
         "data_description": {
-          "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren."
+          "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung und optional bei abgelehnten PINs benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren.",
+          "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus."
         }
       }
     },
@@ -49,7 +53,8 @@
       "invalid_settings": "Bitte Netzwerk, HTTPS-Adresse, Port und unterschiedliche Öffner/Klingel prüfen.",
       "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden.",
       "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten.",
-      "invalid_notification_targets": "Bitte nur Notify-Entitäten auswählen."
+      "invalid_notification_targets": "Bitte nur Notify-Entitäten auswählen.",
+      "invalid_notification_setting": "Bitte wähle, ob ungültige PINs gemeldet werden sollen."
     },
     "abort": {
       "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt.",

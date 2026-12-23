@@ -20,7 +20,8 @@ from .security import (allocate_pin, consume_use, digest_pin, eligible, grant_li
 from .openers import (bind_legacy_guests, configured_openers, resolve_guest_openers,
                       assigned_openers, assign_openers, validate_assignment,
                       InvalidOpenerError, GuestNotFoundError)
-from .notifications import configured_notification_targets, send_pin_usage
+from .notifications import (configured_notification_targets, configured_invalid_pin_alerts,
+                            send_pin_usage, send_invalid_pin)
 from .qr import render_qr_png
 from .webserver import create_app
 
@@ -47,6 +48,7 @@ class DigitalPinpad:
         self.stop_listener = None
         self.sessions = {}
         self.notification_targets = ()
+        self.notify_invalid_pin = False
         self.notification_tasks = set()
 
     async def start(self):
@@ -56,6 +58,7 @@ class DigitalPinpad:
             self.openers = configured_openers(cfg)
             stage = "validating notification settings"
             self.notification_targets = configured_notification_targets(cfg)
+            self.notify_invalid_pin = configured_invalid_pin_alerts(cfg)
             stage = "validating network settings"
             self.network = parse_network(cfg.get("bind"), cfg["port"], cfg.get("subnet"), cfg["url"],
                                          cfg.get("additional_hosts"))
@@ -258,7 +261,10 @@ class DigitalPinpad:
                 return None
             digest = await self.hass.async_add_executor_job(digest_pin, pin, self.data["salt"])
             guest = match_pin(digest, self.data["guests"])
-            if self.closed or not eligible(guest, time.time()):
+            if self.closed:
+                return None
+            if not eligible(guest, time.time()):
+                self.queue_invalid_pin_notification()
                 return None
             targets = resolve_guest_openers(guest, self.openers)
             if not targets:
@@ -273,22 +279,32 @@ class DigitalPinpad:
             return {"token": token, "expires_in": 60,
                     "openers": [{"id": o["id"], "name": o["name"]} for o in self.opener_choices() if o["id"] in targets]}
 
+    def _schedule_notification(self, job):
+        """Schedule without delaying or changing the access decision."""
+        try:
+            task = self.hass.async_create_task(job, name="digital_pinpad_pin_notification")
+        except Exception:
+            job.close()
+            _LOGGER.warning("Digital PIN Pad could not schedule a PIN notification")
+            return
+        self.notification_tasks.add(task)
+        task.add_done_callback(self.notification_tasks.discard)
+
     def queue_pin_notification(self, guest_name, opener):
         """Schedule after committing an admitted use, independently of opening."""
         if self.closed or not self.notification_targets:
             return
         try:
             opener_name = self.opener_name(opener)
-            job = send_pin_usage(self.hass, self.notification_targets, guest_name, opener_name)
-            try:
-                task = self.hass.async_create_task(job, name="digital_pinpad_pin_notification")
-            except Exception:
-                job.close()
-                raise
-            self.notification_tasks.add(task)
-            task.add_done_callback(self.notification_tasks.discard)
+            self._schedule_notification(send_pin_usage(
+                self.hass, self.notification_targets, guest_name, opener_name))
         except Exception:
             _LOGGER.warning("Digital PIN Pad could not schedule a PIN usage notification")
+
+    def queue_invalid_pin_notification(self):
+        """Alert only on checked-and-rejected PINs, behind the existing rate limiter."""
+        if not self.closed and self.notify_invalid_pin and self.notification_targets:
+            self._schedule_notification(send_invalid_pin(self.hass, self.notification_targets))
 
     async def unlock(self, token, opener, peer, host):
         """Recheck the live grant and consume each selected target at most once."""

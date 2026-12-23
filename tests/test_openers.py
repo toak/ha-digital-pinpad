@@ -73,6 +73,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.closed=False
         self.rt.sessions={}
         self.rt.notification_targets=()
+        self.rt.notify_invalid_pin=False
         self.rt.notification_tasks=set()
         self.rt.openers=("lock.front","cover.garage")
         self.rt.entry=SimpleNamespace(data={"door":"lock.front","bell":"button.bell","additional_openers":["cover.garage"]})
@@ -263,3 +264,57 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.hass.services.async_call.assert_awaited_once_with("notify","send_message",{
             "title":"Digital PIN Pad","message":"Front used a PIN to request opening: lock.front."
         },target={"entity_id":"notify.phone"},blocking=True)
+
+    async def test_invalid_pin_alerts_are_opt_in_and_never_open(self):
+        self.rt.notification_targets=("notify.phone_one","notify.phone_two")
+        self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.assertFalse(self.rt.notification_tasks)
+        self.rt.notify_invalid_pin=True
+        self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        await asyncio.gather(*tuple(self.rt.notification_tasks))
+        sends=self.rt.hass.services.async_call.await_args_list
+        self.assertEqual(len(sends),2)
+        for call in sends:
+            self.assertEqual(call.args[:2],("notify","send_message"))
+            self.assertEqual(call.args[2],{
+                "title":"Digital PIN Pad – Invalid PIN",
+                "message":"An invalid or expired PIN was entered on the Digital PIN Pad."
+            })
+            self.assertNotIn("999999",repr(call))
+        self.assertEqual({c.kwargs["target"]["entity_id"] for c in sends},
+                         {"notify.phone_one","notify.phone_two"})
+        self.assertEqual(self.rt.data["guests"][0]["remaining"],2)
+        self.rt.store.async_save.assert_not_awaited()
+
+    async def test_expired_exhausted_and_known_valid_pin_alert_behaviour(self):
+        self.rt.notification_targets=("notify.phone",)
+        self.rt.notify_invalid_pin=True
+        self.rt.data["guests"][0]["expires"]=time.time()-1
+        self.rt.data["guests"][1]["remaining"]=0
+        self.assertIsNone(await self.rt.authorize("012345","peer","host"))
+        self.assertIsNone(await self.rt.authorize("654321","peer","host"))
+        await asyncio.gather(*tuple(self.rt.notification_tasks))
+        self.assertEqual(self.rt.hass.services.async_call.await_count,2)
+        self.rt.data["guests"][0]["expires"]=None
+        self.assertIsNotNone(await self.rt.authorize("012345","peer","host"))
+        self.assertFalse(self.rt.notification_tasks)
+        # A PIN with a removed opener is not necessarily a wrong credential.
+        self.assertIsNone(await self.rt.authorize("112233","peer","host"))
+        self.assertFalse(self.rt.notification_tasks)
+        self.rt.data["enabled"]=False
+        self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.assertFalse(self.rt.notification_tasks)
+
+    async def test_invalid_pin_alert_no_recipients(self):
+        self.rt.notify_invalid_pin=True
+        self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.assertFalse(self.rt.notification_tasks)
+        self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_invalid_pin_notification_enqueue_failure_still_rejects(self):
+        self.rt.notification_targets=("notify.phone",)
+        self.rt.notify_invalid_pin=True
+        self.rt.hass.async_create_task=Mock(side_effect=RuntimeError("Scheduler unavailable"))
+        with self.assertLogs("custom_components.digital_pinpad.runtime",level="WARNING"):
+            self.assertIsNone(await self.rt.authorize("999999","peer","host"))
+        self.rt.hass.services.async_call.assert_not_awaited()

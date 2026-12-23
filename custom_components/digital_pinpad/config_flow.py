@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS, PANEL_PATH
 from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin, valid_wifi_ssid
 from .runtime import prepare_files
-from .notifications import configured_notification_targets
+from .notifications import configured_notification_targets, configured_invalid_pin_alerts
 from .openers import configured_openers, InvalidOpenerError, GuestNotFoundError
 
 def entity_field(domains, *, multiple=False):
@@ -25,6 +25,7 @@ def setup_schema():
         vol.Optional("additional_openers", default=[]): entity_field(OPEN_DOMAINS, multiple=True),
         vol.Required("bell"): entity_field(BELL_DOMAINS),
         vol.Optional("notification_targets", default=[]): entity_field(("notify",), multiple=True),
+        vol.Optional("notify_invalid_pin", default=False): bool,
         vol.Optional("bind", default="0.0.0.0"): str,
         vol.Optional("subnet", default=""): str,
         vol.Required("port", default=DEFAULT_PORT): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
@@ -60,6 +61,10 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             recipients = configured_notification_targets(user_input)
         except ValueError:
             return {"notification_targets": "invalid_notification_targets"}
+        try:
+            invalid_pin_alerts = configured_invalid_pin_alerts(user_input)
+        except ValueError:
+            return {"notify_invalid_pin": "invalid_notification_setting"}
         wifi_ssid = user_input.get("wifi_ssid") or ""
         if not valid_wifi_ssid(wifi_ssid):
             return {"wifi_ssid": "invalid_wifi_ssid"}
@@ -75,6 +80,7 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         user_input["wifi_ssid"] = wifi_ssid
         user_input["additional_openers"] = list(openers[1:])
         user_input["notification_targets"] = list(recipients)
+        user_input["notify_invalid_pin"] = invalid_pin_alerts
         return {}
 
     async def async_step_user(self, user_input=None):

@@ -107,6 +107,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(resp.status, 403)
         resp = await self.client.post("/api/check", json={"pin":"01234567"}, headers=self.headers())
         self.assertEqual(resp.status, 429)
+        # The rejected request never reaches PIN verification or its alert hook.
+        self.assertEqual(self.open_calls, ["11111111"] * 6)
         for _ in range(2):
             resp = await self.client.post("/api/ring", json={}, headers=self.headers())
             self.assertEqual(resp.status, 200)

@@ -19,14 +19,37 @@ def configured_notification_targets(config: dict) -> tuple[str, ...]:
     return tuple(dict.fromkeys(targets))
 
 
+def configured_invalid_pin_alerts(config: dict) -> bool:
+    """Optional opt-in, disabled for existing installations."""
+    enabled = config.get("notify_invalid_pin", False)
+    if type(enabled) is not bool:
+        raise ValueError("Invalid PIN notification setting")
+    return enabled
+
+
 async def send_pin_usage(hass, recipients: tuple[str, ...], guest_name: str, opener_name: str):
-    """Send independently to each recipient; never include the PIN or session token."""
+    """Report an admitted opening request, not the physical door state."""
+    await _send_notification(hass, recipients, {
+        "title": "Digital PIN Pad",
+        "message": f"{guest_name} used a PIN to request opening: {opener_name}.",
+    })
+
+
+async def send_invalid_pin(hass, recipients: tuple[str, ...]):
+    """Report a rejected credential without retaining PIN or guest data."""
+    await _send_notification(hass, recipients, {
+        "title": "Digital PIN Pad – Invalid PIN",
+        "message": "An invalid or expired PIN was entered on the Digital PIN Pad.",
+    })
+
+
+async def _send_notification(hass, recipients: tuple[str, ...], data: dict):
+    """Send independently to each recipient; never include credential material."""
     if not recipients:
         return
     if not hass.services.has_service("notify", "send_message"):
         _LOGGER.warning("Digital PIN Pad PIN notification action is not available")
         return
-    data = {"title": "Digital PIN Pad", "message": f"{guest_name} used a PIN to request opening: {opener_name}."}
 
     async def send(recipient):
         try:
@@ -37,6 +60,6 @@ async def send_pin_usage(hass, recipients: tuple[str, ...], guest_name: str, ope
                 )
         except Exception:
             # Notification failure must not affect opening or expose guest details.
-            _LOGGER.warning("Digital PIN Pad could not send a PIN usage notification")
+            _LOGGER.warning("Digital PIN Pad could not send a PIN notification")
 
     await asyncio.gather(*(send(recipient) for recipient in recipients))
