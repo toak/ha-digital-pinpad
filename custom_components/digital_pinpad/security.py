@@ -17,6 +17,36 @@ PRIVATE_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"
 ))
 
+def detect_local_network(adapters) -> tuple[str, str] | None:
+    """Suggest a private bind address and its actual interface subnet.
+
+    Honor HA's enabled adapters, preferring a unique default-route address.
+    Ambiguous or unsuitable configurations require explicit manual input.
+    """
+    candidates = set()
+    preferred = set()
+    for adapter in adapters:
+        if not adapter.get("enabled"):
+            continue
+        for info in adapter.get("ipv4", []):
+            try:
+                interface = ipaddress.IPv4Interface(
+                    f"{info['address']}/{info['network_prefix']}"
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not any(interface.network.subnet_of(p) for p in PRIVATE_NETWORKS):
+                continue
+            # A host-only interface cannot serve other local Wi-Fi clients.
+            if interface.network.prefixlen == 32:
+                continue
+            candidate = (str(interface.ip), str(interface.network))
+            candidates.add(candidate)
+            if adapter.get("default"):
+                preferred.add(candidate)
+    choices = preferred or candidates
+    return next(iter(choices)) if len(choices) == 1 else None
+
 @dataclass(frozen=True)
 class NetworkSettings:
     bind: str

@@ -1,8 +1,58 @@
 import time
 import unittest
 from custom_components.digital_pinpad.security import (
-    parse_network, valid_pin, random_pin, digest_pin, eligible, match_pin, Limiter
+    detect_local_network, parse_network, valid_pin, random_pin, digest_pin, eligible, match_pin, Limiter
 )
+
+def adapter(address, prefix, *, enabled=True, default=False):
+    return {"enabled": enabled, "default": default,
+            "ipv4": [{"address": address, "network_prefix": prefix}]}
+
+class NetworkDetectionTests(unittest.TestCase):
+    def test_home_network(self):
+        detected = detect_local_network([adapter("192.168.78.20", 24, default=True)])
+        self.assertEqual(detected, ("192.168.78.20", "192.168.78.0/24"))
+        network = parse_network(detected[0], 8787, detected[1], "https://door.example.net:8787")
+        self.assertTrue(network.allows("192.168.78.90"))
+        self.assertFalse(network.allows("192.168.79.1"))
+        self.assertFalse(network.allows("8.8.8.8"))
+
+    def test_real_prefix_not_assumed(self):
+        self.assertEqual(detect_local_network([adapter("192.168.79.20", 23)]),
+                         ("192.168.79.20", "192.168.78.0/23"))
+        self.assertEqual(detect_local_network([adapter("10.2.3.45", 26)]),
+                         ("10.2.3.45", "10.2.3.0/26"))
+
+    def test_prefer_enabled_default(self):
+        self.assertEqual(detect_local_network([
+            adapter("172.18.0.2", 16),
+            adapter("192.168.1.9", 24, default=True),
+            adapter("10.0.0.1", 24, enabled=False, default=True),
+        ]), ("192.168.1.9", "192.168.1.0/24"))
+
+    def test_ambiguous_network_requires_manual_input(self):
+        for default in (False, True):
+            self.assertIsNone(detect_local_network([
+                adapter("192.168.1.9", 24, default=default),
+                adapter("10.0.0.1", 24, default=default),
+            ]))
+
+    def test_no_suitable_adapter(self):
+        for item in [adapter("192.168.1.9", 24, enabled=False),
+                     adapter("8.8.8.8", 24, default=True),
+                     adapter("169.254.1.2", 16), adapter("127.0.0.1", 8),
+                     adapter("10.0.0.1", 0), adapter("10.0.0.1", 32),
+                     adapter("192.168.1.1", 33), adapter("not an IP", 24),
+                     {"enabled": True, "ipv4": [{}]}]:
+            with self.subTest(item=item):
+                self.assertIsNone(detect_local_network([item]))
+        self.assertIsNone(detect_local_network([]))
+
+    def test_manual_override_for_guest_vlan(self):
+        detected = detect_local_network([adapter("192.168.78.20", 24)])
+        network = parse_network(detected[0], 8787, "192.168.30.0/24", "https://door.example.net:8787")
+        self.assertTrue(network.allows("192.168.30.5"))
+        self.assertFalse(network.allows("192.168.78.10"))
 
 class SecurityTests(unittest.TestCase):
     def test_guest_network(self):

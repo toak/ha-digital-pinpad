@@ -5,22 +5,28 @@ from datetime import datetime, timezone
 import time
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components import network
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS
-from .security import parse_network, eligible
+from .security import detect_local_network, parse_network, eligible
 from .runtime import prepare_files
 
 def entity_field(domains):
     return selector.EntitySelector(selector.EntitySelectorConfig(domain=list(domains)))
 
-def setup_schema():
+def setup_schema(detected=None):
+    # Prefilled values are editable. If detection is unavailable, manual input
+    # is mandatory rather than binding broadly or guessing a network prefix.
+    bind = vol.Required("bind", default=detected[0]) if detected else vol.Required("bind")
+    subnet = vol.Required("subnet", default=detected[1]) if detected else vol.Required("subnet")
     return vol.Schema({
         vol.Required("door"): entity_field(OPEN_DOMAINS),
         vol.Required("bell"): entity_field(BELL_DOMAINS),
-        vol.Required("bind"): str,
-        vol.Required("subnet"): str,
+        bind: str,
+        subnet: str,
         vol.Required("port", default=DEFAULT_PORT): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Required("url"): str,
         vol.Required("certificate", default="/ssl/fullchain.pem"): str,
@@ -53,7 +59,15 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "invalid_certificate"
             if not errors:
                 return self.async_create_entry(title="Digital PIN Pad", data=user_input)
-        return self.async_show_form(step_id="user", data_schema=setup_schema(), errors=errors)
+        if user_input is None:
+            try:
+                detected = detect_local_network(await network.async_get_adapters(self.hass))
+            except (HomeAssistantError, OSError):
+                detected = None
+            schema = setup_schema(detected)
+        else:
+            schema = self.add_suggested_values_to_schema(setup_schema(), user_input)
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     @staticmethod
     def async_get_options_flow(config_entry):

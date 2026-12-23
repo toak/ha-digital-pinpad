@@ -2,10 +2,11 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.1.1** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.1.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Permanent guest URL for a printed QR code; eight-digit random guest PINs.
+- Automatic detection of the local IPv4 address and subnet during initial setup, with editable values.
 - Configuration and administration from the Home Assistant integration's Configure menu.
 - Expiry (1–720 hours), usage limits and individual/bulk revocation.
 - Separate **Klingeln** action without PIN.
@@ -26,18 +27,20 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 
 If HACS installation is unavailable, copy the folder `custom_components/digital_pinpad` from this repository into `/config/custom_components/` and restart HA.
 
-### Example configuration — replace the addresses with your own
+### Example configuration — review the detected addresses and replace other examples with your own
 
 | Field | Example |
 |---|---|
 | Door opener | `script.guest_door_opener` (or a suitable button/lock) |
 | Doorbell | `script.guest_ring_bell` (or button) |
-| HA bind IP | `192.168.10.20` |
-| Guest Wi-Fi IPv4 subnet | `192.168.30.0/24` |
+| HA bind IP (auto-filled) | `192.168.10.20` |
+| Allowed local IPv4 subnet (auto-filled) | `192.168.10.0/24` |
 | HTTPS port | `8787` |
 | Guest URL | `https://door.example.net:8787` |
 | Certificate chain | `/ssl/fullchain.pem` |
 | Private key | `/ssl/privkey.pem` |
+
+During initial setup, Digital PIN Pad uses Home Assistant's enabled network adapters to suggest a private IPv4 address and its actual subnet (including its network prefix). It prefers a unique default-route address. Review the prefilled values before submitting; either can be overridden. If there is no suitable unambiguous interface, enter both manually. For a separate guest Wi-Fi/VLAN, override the allowed subnet with the guest subnet. The confirmed configuration is stored, not silently changed on restart. A DHCP reservation for HA is recommended. Existing installations retain their saved network settings.
 
 If your opener is a relay switch, use an existing tested momentary-opening script as the target rather than leaving the switch energized. The bell must be a different action that **never opens the door**, e.g. a script that sends your phone a notification. You may also use an existing physical bell action if available.
 

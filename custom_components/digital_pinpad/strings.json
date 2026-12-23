@@ -4,12 +4,12 @@
     "step": {
       "user": {
         "title": "Local guest access",
-        "description": "Use a dedicated local HTTPS address and permit only the guest WLAN subnet. The two actions must be different.",
+        "description": "The private IPv4 address and local subnet are prefilled when detection is possible. Review both values and edit them if needed (for example, for a separate guest Wi-Fi network). If detection is unavailable or ambiguous, enter both manually. The two actions must be different.",
         "data": {
           "door": "Door opener (button, lock or script)",
           "bell": "Doorbell (button or script)",
-          "bind": "Private IPv4 address of HA",
-          "subnet": "Guest WLAN IPv4 subnet (CIDR)",
+          "bind": "Private IPv4 address of HA (auto-filled when possible)",
+          "subnet": "Allowed local IPv4 subnet (CIDR)",
           "port": "Separate HTTPS port",
           "url": "Guest HTTPS URL including port",
           "certificate": "TLS certificate path",
@@ -18,7 +18,7 @@
       }
     },
     "error": {
-      "invalid_settings": "Check the local IP, guest subnet, HTTPS URL, port and two distinct entities.",
+      "invalid_settings": "Check the private IP, allowed subnet, HTTPS URL, port and two distinct entities.",
       "invalid_certificate": "Cannot load TLS certificate and private key."
     },
     "abort": {

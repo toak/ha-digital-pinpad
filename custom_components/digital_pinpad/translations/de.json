@@ -4,12 +4,12 @@
     "step": {
       "user": {
         "title": "Lokaler Gästezugang",
-        "description": "Eigener HTTPS-Port, nur für das Gäste-WLAN. Die beiden Aktionen müssen verschieden sein.",
+        "description": "Die private IPv4-Adresse und das lokale Subnetz werden nach Möglichkeit automatisch vorbelegt. Prüfe beide Werte; bei Bedarf kannst du sie ändern (z. B. für ein separates Gäste-WLAN). Wenn keine eindeutige Erkennung möglich ist, trage beide manuell ein. Die beiden Aktionen müssen verschieden sein.",
         "data": {
           "door": "Türöffner (Button, Schloss oder Script)",
           "bell": "Klingel (Button oder Script)",
-          "bind": "Private IPv4-Adresse von HA",
-          "subnet": "IPv4-Subnetz des Gäste-WLANs (CIDR)",
+          "bind": "Private IPv4-Adresse von HA (automatisch vorbelegt)",
+          "subnet": "Erlaubtes lokales IPv4-Subnetz (CIDR)",
           "port": "Separater HTTPS-Port",
           "url": "HTTPS-Adresse inklusive Port",
           "certificate": "Pfad zum TLS-Zertifikat",
@@ -18,7 +18,7 @@
       }
     },
     "error": {
-      "invalid_settings": "Bitte IP, Subnetz, HTTPS-Adresse, Port und unterschiedliche Entitäten prüfen.",
+      "invalid_settings": "Bitte private IP, erlaubtes Subnetz, HTTPS-Adresse, Port und unterschiedliche Entitäten prüfen.",
       "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden."
     },
     "abort": {
