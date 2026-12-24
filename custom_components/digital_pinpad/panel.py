@@ -4,7 +4,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import voluptuous as vol
+try:
+    import probatio as vol
+except ImportError:
+    import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 
@@ -31,6 +34,9 @@ _WS_REGISTERED = f"{DOMAIN}_panel_ws_registered"
     vol.Optional("enabled"): bool,
     vol.Optional("confirm"): bool,
     vol.Optional("paused"): bool,
+    vol.Optional("starts"): str,
+    vol.Optional("greet"): bool,
+    vol.Optional("notify_usage"): bool,
     vol.Optional("state_source"): str,
     vol.Optional("schedule"): vol.Any(None, {vol.Required("days"): [int], vol.Required("start"): str, vol.Required("end"): str}),
 })

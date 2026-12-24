@@ -11,6 +11,7 @@ from custom_components.digital_pinpad.openers import (
     bind_legacy_guests, configured_openers, resolve_guest_openers, validate_assignment, InvalidOpenerError,
 )
 from custom_components.digital_pinpad.security import digest_pin
+from custom_components.digital_pinpad import certificates  # Load X.509 once, outside temporary HA module shims.
 
 
 class OpenerTests(unittest.TestCase):
@@ -382,3 +383,23 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.rt.hass.services.async_call.assert_awaited_once()
         await self.rt.revoke("garage")
         self.assertIsNone(await self.rt.session_status(token,"peer","host"))
+
+    async def test_future_access_and_statistics(self):
+        auth=await self.rt.authorize("012345","peer","host")
+        self.assertEqual(auth["greeting"],"")
+        self.rt.notification_targets=("notify.phone",)
+        await self.rt.edit_guest("front",{"starts":"2099-12-25T12:00","days":1,"notify_usage":False,"greet":True})
+        guest=self.rt.data["guests"][0]
+        self.assertEqual(guest["expires"]-guest["starts"],86400)
+        self.assertIsNone(await self.rt.authorize("012345","peer","host"))
+        self.assertEqual(self.rt.data["failed_count"],1)
+        self.assertIsNone(await self.rt.unlock(auth["token"],"lock.front","peer","host"))
+        await self.rt.edit_guest("front",{"starts":"","days":1})
+        auth=await self.rt.authorize("012345","peer","host")
+        self.assertEqual(auth["greeting"],"Front")
+        self.assertTrue((await self.rt.unlock(auth["token"],"lock.front","peer","host"))["ok"])
+        self.assertFalse(self.rt.notification_tasks)
+        self.assertEqual(self.rt.data["guests"][0]["use_count"],1)
+        self.assertEqual(self.rt.data["last_used"],self.rt.data["guests"][0]["last_used"])
+        self.assertEqual(self.rt.data["log"][-1]["guest_id"],"front")
+        self.assertNotIn("012345",repr(self.rt.data["log"]))

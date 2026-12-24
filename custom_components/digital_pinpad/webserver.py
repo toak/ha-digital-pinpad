@@ -12,8 +12,9 @@ from .security import Limiter, NetworkSettings, valid_pin
 
 HEADERS = {
     "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
@@ -26,8 +27,32 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
                ring: Callable[[], Awaitable[bool]], *,
                qr_png: bytes,
                wifi_ssid: str = "",
+               brand=None,
                status: Callable | None = None,
                require_tls: bool = True) -> web.Application:
+    guest_title, color, images = brand or ("", "#21744f", {})
+    assets = dict(assets)
+    assets["index.html"] = assets["index.html"].replace('data-brand=""', f'data-brand="{escape(guest_title,quote=True)}"')
+    if brand:
+        rgb = [int(color[i:i+2],16)/255 for i in (1,3,5)]
+        luminance = sum(weight * (v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4)
+                        for weight,v in zip((.2126,.7152,.0722),rgb))
+        ink = "#000" if luminance > .179 else "#fff"
+        assets["style.css"] += f"""
+:root {{ --accent:{color}; --accent-hover:{color} }}
+.primary,.qr-page nav a:first-child {{ color:{ink} }}
+.opener-state.moving {{ color:var(--text); border-left:4px solid var(--accent); padding-left:6px }}
+h1,#greeting {{ overflow-wrap:anywhere }}
+"""
+    async def manifest(request):
+        return web.json_response({"id":"/","scope":"/","start_url":"/","name":guest_title or "Digital PIN Pad",
+            "short_name":(guest_title or "PIN Pad")[:24],"display":"standalone","theme_color":color,
+            "icons":[{"src":f"/icon-{size}.png","sizes":f"{size}x{size}","type":"image/png"} for size in images]},
+            content_type="application/manifest+json")
+
+    async def icon(request):
+        return web.Response(body=images[int(request.match_info["size"])],content_type="image/png")
+
     attempts = Limiter(individual=6, total=18, window=300)
     openings = Limiter(individual=12, total=36, window=60)
     status_reads = Limiter(individual=45, total=180, window=60)
@@ -81,6 +106,7 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
         else:
             title, alt, download, open_label = "Digital PIN Pad", "QR code for", "Download QR code", "Open PIN pad"
             instruction = f'Connect to Wi-Fi {name} and scan the QR code.' if wifi_ssid else "Connect to Wi-Fi and scan the QR code."
+        title = escape(guest_title, quote=True) if guest_title else title
         return web.Response(content_type="text/html", text=f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><link rel="stylesheet" href="/style.css"></head>
@@ -167,6 +193,8 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
         peer = request.transport.get_extra_info("peername")[0]
         if not rings.allow(peer):
             return result(False, "Bitte warte einen Moment.", 429, "rate_limit")
+        if await read_json(request) != {}:
+            return result(False, "Nicht erlaubt", 403, "bell_failed")
         try:
             ok = await ring()
         except Exception:
@@ -176,6 +204,10 @@ def create_app(settings: NetworkSettings, assets: dict[str, str],
     app.router.add_get("/", asset("index.html", "text/html"))
     app.router.add_get("/style.css", asset("style.css", "text/css"))
     app.router.add_get("/app.js", asset("app.js", "application/javascript"))
+    if brand:
+        app.router.add_get("/manifest.webmanifest",manifest)
+        app.router.add_get("/icon-{size:192|512}.png",icon)
+        app.router.add_get("/sw.js",asset("sw.js","application/javascript"))
     app.router.add_get("/qr", qr_page)
     app.router.add_get("/qr.png", qr_image)
     app.router.add_post("/api/check", check_pin)

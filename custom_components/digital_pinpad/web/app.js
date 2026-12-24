@@ -10,6 +10,13 @@ const messages = {
 };
 let lang = (typeof navigator !== "undefined" && !navigator.language?.toLowerCase().startsWith("de")) ? "en" : "de";
 let busy=false, session=null, expiryTimer=null, pollTimer=null, generation=0, currentOpeners=[];
+let guestName="";
+const brandName=document.querySelector("#page-title")?.dataset?.brand||"";
+function welcome(){
+  const el=document.querySelector("#greeting");
+  if(el){el.hidden=!guestName;el.textContent=guestName?(lang==="de"?"Willkommen, ":"Welcome, ")+guestName+"!":"";}
+}
+if(typeof navigator!=="undefined"&&navigator.serviceWorker)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 let statusCode="", statusType="";
 const sent=new Set();
 const t=key=>messages[lang][key]||messages[lang].error;
@@ -21,9 +28,9 @@ function setLanguage(value) {
   lang=value==="en"?"en":"de";
   if(languagePicker)languagePicker.value=lang;
   if(document.documentElement)document.documentElement.lang=lang;
-  document.title=t("title");
+  document.title=brandName||t("title");welcome();
   const labels={"#page-title":"title","#language-label":"language","#pin-label":"pin","#separator-label":"or","#bell-label":"bell","#back-to-pin":"back","#open":"next"};
-  for(const [id,key] of Object.entries(labels)){const el=document.querySelector(id);if(el)el.textContent=t(key);}
+  for(const [id,key] of Object.entries(labels)){const el=document.querySelector(id);if(el)el.textContent=key==="title"?document.title:t(key);}
   pin.setAttribute?.("aria-label",t("pin"));
   document.querySelector("#keypad").setAttribute?.("aria-label",t("keypad"));
   document.querySelector('[data-key="clear"]')?.setAttribute?.("aria-label",t("clear"));
@@ -33,7 +40,7 @@ function setLanguage(value) {
 }
 languagePicker?.addEventListener("change",()=>setLanguage(languagePicker.value));
 function resetSelection() {
-  generation++;session=null;currentOpeners=[];sent.clear();
+  generation++;guestName="";welcome();session=null;currentOpeners=[];sent.clear();
   clearTimeout(expiryTimer);clearTimeout(pollTimer);
   choices.replaceChildren();selection.hidden=true;form.hidden=false;instruction.textContent=t("enter");
   pin.value="";update();
@@ -124,7 +131,7 @@ form.addEventListener("submit",async event=>{
     const result=await post("/api/check",{pin:code});
     if(current!==generation)return;
     if(result.ok&&typeof result.token==="string"&&Array.isArray(result.openers)&&result.openers.length){
-      session=result.token;currentOpeners=result.openers;armExpiry(result.expires_in);show("");
+      guestName=result.greeting||"";welcome();session=result.token;currentOpeners=result.openers;armExpiry(result.expires_in);show("");
     } else show(result.code||"invalid_pin","error");
   } catch {if(current===generation)show("connection","error");}
   finally {busy=false;update();if(session){renderChoices(currentOpeners);schedulePoll();}}

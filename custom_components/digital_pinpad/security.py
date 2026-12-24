@@ -182,7 +182,8 @@ def grant_limits(days: int, uses: int, now: float) -> tuple[float | None, int | 
     return (now + days * 86400 if days else None, uses if uses else None)
 
 def eligible(guest: dict | None, now: float) -> bool:
-    return bool(guest and (guest["expires"] is None or guest["expires"] > now)
+    return bool(guest and (guest.get("starts") is None or guest["starts"] <= now)
+                and (guest["expires"] is None or guest["expires"] > now)
                 and (guest["remaining"] is None or guest["remaining"] > 0))
 
 def consume_use(guest: dict) -> None:

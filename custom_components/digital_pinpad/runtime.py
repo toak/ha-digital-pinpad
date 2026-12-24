@@ -5,7 +5,6 @@ import asyncio
 import copy
 import logging
 import secrets
-import ssl
 import time
 from pathlib import Path
 from aiohttp import web
@@ -14,6 +13,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import ConfigEntryNotReady
 
+from .features import preferences, check_range
+from .doorbell import Doorbell
+from .certificates import Certificates
+from .branding import prepare_brand
 from .const import DOMAIN, MAX_GUESTS, MAX_LOG, OPEN_DOMAINS, BELL_DOMAINS
 from .access import validate_schedule, within_schedule
 from .abuse import is_blocked, peer_key, record_failure
@@ -30,14 +33,11 @@ from .webserver import create_app
 
 _LOGGER = logging.getLogger(__name__)
 
-def prepare_files(cert: str, key: str):
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    context.load_cert_chain(cert, key)
+def read_assets():
     base = Path(__file__).parent / "web"
     assets = {name: (base / name).read_text(encoding="utf-8")
-              for name in ("index.html", "style.css", "app.js")}
-    return context, assets
+              for name in ("index.html", "style.css", "app.js", "sw.js")}
+    return assets
 
 class DigitalPinpad:
     def __init__(self, hass, entry):
@@ -54,6 +54,9 @@ class DigitalPinpad:
         self.notify_invalid_pin = False
         self.notification_language = "en"
         self.notification_tasks = set()
+        self.listeners = set()
+        self.bell = None
+        self.tls_timer = None
 
     async def start(self):
         stage = "validating network settings"
@@ -81,18 +84,29 @@ class DigitalPinpad:
             if bind_legacy_guests(self.data, self.openers[0]):
                 await self.store.async_save(self.data)
             stage = "loading TLS certificate and web files"
-            context, assets = await self.hass.async_add_executor_job(
-                prepare_files, cfg["certificate"], cfg["private_key"])
+            assets = await self.hass.async_add_executor_job(read_assets)
+            brand = await self.hass.async_add_executor_job(prepare_brand,cfg,self.hass.config.config_dir)
+            self.tls = await self.hass.async_add_executor_job(Certificates, cfg, self.network.host.split(":")[0])
+            context = self.tls.initial
+            self.bell = Doorbell(self)
             stage = "generating guest QR code"
             qr_png = await self.hass.async_add_executor_job(render_qr_png, self.network.origin)
             self.qr_png = qr_png
             stage = f"starting HTTPS listener on {self.network.bind}:{self.network.port}"
-            self.runner = web.AppRunner(create_app(self.network, assets, self.authorize, self.unlock, self.ring, qr_png=qr_png, status=self.session_status,
+            self.runner = web.AppRunner(create_app(self.network, assets, self.authorize, self.unlock, self.ring, qr_png=qr_png, brand=brand, status=self.session_status,
                                                                         wifi_ssid=cfg.get("wifi_ssid") or ""),
                                         access_log=None, shutdown_timeout=2)
             await self.runner.setup()
             site = web.TCPSite(self.runner, self.network.bind, self.network.port, ssl_context=context)
             await site.start()
+            from homeassistant.helpers.event import async_track_time_interval
+            from datetime import timedelta
+            async def monitor(_now):
+                if not self.closed:
+                    await self.tls.check(self.hass)
+                    self.refresh()
+            self.tls_timer = async_track_time_interval(self.hass, monitor, timedelta(minutes=15))
+            await monitor(None)
         except Exception as exc:
             await self.close()
             # Only include OS error details for TLS/listener failures. Do not
@@ -108,6 +122,12 @@ class DigitalPinpad:
 
     async def close(self):
         self.closed = True
+        if self.tls_timer:
+            self.tls_timer()
+            self.tls_timer = None
+        if self.bell:
+            self.bell.close()
+            self.bell = None
         self.sessions.clear()
         tasks = tuple(self.notification_tasks)
         for task in tasks:
@@ -127,9 +147,19 @@ class DigitalPinpad:
     async def write(self, data):
         await self.store.async_save(data)
         self.data = data
+        self.refresh()
 
-    def append_log(self, data, action, label, opener=None, openers=None):
+    def refresh(self):
+        for listener in tuple(getattr(self, "listeners", ())):
+            try:
+                listener()
+            except Exception:
+                _LOGGER.warning("Digital PIN Pad entity refresh failed")
+
+    def append_log(self, data, action, label, opener=None, openers=None, guest_id=None):
         item = {"time": time.time(), "action": action, "name": label}
+        if guest_id:
+            item["guest_id"] = guest_id
         if opener is not None:
             item["opener"] = opener
         if openers is not None:
@@ -213,18 +243,21 @@ class DigitalPinpad:
                 raise ValueError("Service is not running")
             data = copy.deepcopy(self.data)
             self.sessions.clear()
+            if getattr(self, "bell", None):
+                self.bell.clear()
             data["enabled"] = bool(enabled)
             self.append_log(data, "enabled" if enabled else "disabled", "Admin")
             await self.write(data)
 
-    async def create_guest(self, name, days, uses, requested_pin=None, openers=None, schedule=None):
+    async def create_guest(self, name, days, uses, requested_pin=None, openers=None, schedule=None, **options):
         if not name.strip():
             raise ValueError("Invalid guest settings")
         async with self.lock:
             if self.closed:
                 raise ValueError("Service is not running")
             targets = validate_assignment([self.openers[0]] if openers is None else openers, self.openers)
-            expires, remaining = grant_limits(days, uses, time.time())
+            extra = {}
+            expires, remaining = grant_limits(days, uses, preferences(extra, options, self.timezone))
             data = copy.deepcopy(self.data)
             # Retain paused/expired/exhausted grants for explicit editing or revocation.
             schedule = validate_schedule(schedule)
@@ -240,8 +273,9 @@ class DigitalPinpad:
                      "digest": digest, "expires": expires, "remaining": remaining, "paused": False, "schedule": schedule,
                      "display_pin": encrypt_display_pin(pin, data["display_key"])}
             assign_openers(guest, targets)
+            guest.update(extra)
             data["guests"].append(guest)
-            self.append_log(data, "created", guest["name"], openers=targets)
+            self.append_log(data, "created", guest["name"], openers=targets, guest_id=guest["id"])
             await self.write(data)
             return pin
 
@@ -259,7 +293,7 @@ class DigitalPinpad:
                 return
             self.invalidate_guest_sessions(guest_id)
             assign_openers(guest, targets)
-            self.append_log(data, "opener_changed", guest["name"], openers=targets)
+            self.append_log(data, "opener_changed", guest["name"], openers=targets, guest_id=guest["id"])
             await self.write(data)
 
     async def edit_guest(self, guest_id, changes):
@@ -276,8 +310,10 @@ class DigitalPinpad:
                 if not isinstance(name, str) or not name.strip() or len(name.strip()) > 60:
                     raise ValueError("Invalid guest name")
                 guest["name"] = name.strip()
+            base = preferences(guest, changes, self.timezone)
             if "days" in changes:
-                guest["expires"] = grant_limits(changes["days"], 0, time.time())[0]
+                guest["expires"] = grant_limits(changes["days"], 0, base)[0]
+            check_range(guest)
             if "uses" in changes:
                 guest["remaining"] = grant_limits(0, changes["uses"], time.time())[1]
             if "schedule" in changes:
@@ -293,7 +329,7 @@ class DigitalPinpad:
                 guest["digest"] = digest
                 guest["display_pin"] = encrypt_display_pin(pin, data["display_key"])
             self.invalidate_guest_sessions(guest_id)
-            self.append_log(data, "edited", guest["name"])
+            self.append_log(data, "edited", guest["name"], guest_id=guest["id"])
             await self.write(data)
 
     async def set_guest_paused(self, guest_id, paused):
@@ -308,7 +344,7 @@ class DigitalPinpad:
                 raise GuestNotFoundError("Guest not found")
             guest["paused"] = paused
             self.invalidate_guest_sessions(guest_id)
-            self.append_log(data, "paused" if paused else "resumed", guest["name"])
+            self.append_log(data, "paused" if paused else "resumed", guest["name"], guest_id=guest["id"])
             await self.write(data)
 
     async def clear_failed_checks(self):
@@ -329,7 +365,7 @@ class DigitalPinpad:
             if guest:
                 self.invalidate_guest_sessions(guest_id)
                 data["guests"].remove(guest)
-                self.append_log(data, "revoked", guest["name"], openers=assigned_openers(guest))
+                self.append_log(data, "revoked", guest["name"], openers=assigned_openers(guest), guest_id=guest["id"])
                 await self.write(data)
 
     async def revoke_all(self):
@@ -372,6 +408,7 @@ class DigitalPinpad:
                 # digest, IP address or identity of an expired grant.
                 data = copy.deepcopy(self.data)
                 self.append_log(data, "invalid_pin", "Unknown or inactive PIN")
+                data["failed_count"] = data.get("failed_count", 0) + 1
                 alert = record_failure(data, source, time.time())
                 if alert:
                     self.append_log(data, "abuse_detected", "Repeated rejected PINs")
@@ -396,6 +433,7 @@ class DigitalPinpad:
             self.sessions[token] = {"guest_id": guest["id"], "peer": peer, "host": host,
                                     "expires": now + 60, "status_expires": now + 60, "targets": set(targets), "visible": set(targets), "used": set()}
             return {"token": token, "expires_in": 60,
+                    "greeting": guest["name"] if guest.get("greet") else "",
                     "openers": self._session_openers(self.sessions[token], guest)}
 
     def _schedule_notification(self, job):
@@ -431,7 +469,8 @@ class DigitalPinpad:
                 or session["peer"] != peer or session["host"] != host):
             return None
         guest = next((g for g in self.data["guests"] if g["id"] == session["guest_id"]), None)
-        if (guest is None or (guest["expires"] is not None and guest["expires"] <= time.time())
+        if (guest is None or (guest.get("starts") is not None and guest["starts"] > time.time())
+                or (guest["expires"] is not None and guest["expires"] <= time.time())
                 or not within_schedule(guest, time.time(), self.timezone)):
             return None
         return guest
@@ -468,9 +507,15 @@ class DigitalPinpad:
             # Reserve the use before issuing a physical command. No refund on
             # ambiguous failure: it could have opened despite a service error.
             consume_use(admitted)
-            self.append_log(data, "opening_requested", admitted["name"], opener)
+            admitted["use_count"] = admitted.get("use_count", 0) + 1
+            admitted["last_used"] = data["last_used"] = time.time()
+            self.append_log(data, "opening_requested", admitted["name"], opener, guest_id=admitted["id"])
             await self.write(data)
-            self.queue_pin_notification(admitted["name"], opener)
+            # A slow storage write may cross the grant boundary.
+            if (self._session_guest(session, peer, host) is None or self.closed):
+                return None
+            if admitted.get("notify_usage", True):
+                self.queue_pin_notification(admitted["name"], opener)
             ok = False
             try:
                 ok = await self.dispatch(opener, OPEN_DOMAINS)
@@ -478,7 +523,7 @@ class DigitalPinpad:
                 _LOGGER.warning("Digital PIN Pad door action did not return success")
             session["status_expires"] = max(session["status_expires"], time.monotonic() + 60)
             final = copy.deepcopy(self.data)
-            self.append_log(final, "opening_dispatched" if ok else "opening_failed", admitted["name"], opener)
+            self.append_log(final, "opening_dispatched" if ok else "opening_failed", admitted["name"], opener, guest_id=admitted["id"])
             try:
                 await self.write(final)
             except Exception:
@@ -492,7 +537,7 @@ class DigitalPinpad:
         if self.closed:
             return False
         try:
-            ok = await self.dispatch(self.entry.data["bell"], BELL_DOMAINS)
+            ok = await self.bell.ring() if getattr(self, "bell", None) else await self.dispatch(self.entry.data["bell"], BELL_DOMAINS)
         except Exception:
             ok = False
         self.hass.bus.async_fire(f"{DOMAIN}_bell", {"dispatched": ok})

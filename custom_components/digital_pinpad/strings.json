@@ -19,12 +19,25 @@
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
           "additional_hosts": "Additional allowed hostnames (optional, comma-separated)",
-          "notification_language": "Notification language"
+          "notification_language": "Notification language",
+          "bell_phones": "Companion phones for doorbell alerts",
+          "bell_opener": "Allow opening from these phones (optional)",
+          "quiet_enabled": "Enable quiet hours",
+          "quiet_start": "Quiet from (HH:MM)",
+          "quiet_end": "Quiet until (HH:MM)",
+          "quiet_bell": "Alternative quiet action (optional)",
+          "guest_title": "Guest title (optional)",
+          "guest_color": "Accent color (#RRGGBB)",
+          "custom_logo": "Use /config/digital_pinpad_logo.png",
+          "automation_switch": "Allow automations to toggle PIN access"
         },
         "data_description": {
           "notification_targets": "Select notify entities to alert for every opening requested with a valid PIN and optionally for rejected PINs. Leave empty to disable notifications.",
           "notify_invalid_pin": "Optional: Notify the selected recipients when a checked PIN is rejected. The entered PIN is never included. Requests blocked by the rate limit do not send additional alerts.",
-          "notification_language": "Language for PIN and security notifications."
+          "notification_language": "Language for PIN and security notifications.",
+          "bell_opener": "Select a configured opener for a single 60-second approval. Only choose trusted phones.",
+          "quiet_bell": "Replaces the normal bell. Leave empty for phone alerts only.",
+          "automation_switch": "Admin only by default. Allow actions without a user and with a parent event, such as trusted automations."
         }
       },
       "reconfigure": {
@@ -44,22 +57,37 @@
           "certificate": "TLS certificate path",
           "private_key": "TLS private key path",
           "additional_hosts": "Additional allowed hostnames (optional, comma-separated)",
-          "notification_language": "Notification language"
+          "notification_language": "Notification language",
+          "bell_phones": "Companion phones for doorbell alerts",
+          "bell_opener": "Allow opening from these phones (optional)",
+          "quiet_enabled": "Enable quiet hours",
+          "quiet_start": "Quiet from (HH:MM)",
+          "quiet_end": "Quiet until (HH:MM)",
+          "quiet_bell": "Alternative quiet action (optional)",
+          "guest_title": "Guest title (optional)",
+          "guest_color": "Accent color (#RRGGBB)",
+          "custom_logo": "Use /config/digital_pinpad_logo.png",
+          "automation_switch": "Allow automations to toggle PIN access"
         },
         "data_description": {
           "notification_targets": "Select notify entities to alert for every opening requested with a valid PIN and optionally for rejected PINs. Leave empty to disable notifications.",
           "notify_invalid_pin": "Optional: Notify the selected recipients when a checked PIN is rejected. The entered PIN is never included. Requests blocked by the rate limit do not send additional alerts.",
-          "notification_language": "Language for PIN and security notifications."
+          "notification_language": "Language for PIN and security notifications.",
+          "bell_opener": "Select a configured opener for a single 60-second approval. Only choose trusted phones.",
+          "quiet_bell": "Replaces the normal bell. Leave empty for phone alerts only.",
+          "automation_switch": "Admin only by default. Allow actions without a user and with a parent event, such as trusted automations."
         }
       }
     },
     "error": {
       "invalid_settings": "Check network settings, HTTPS URL, port and distinct opening and bell targets.",
-      "invalid_certificate": "Cannot load TLS certificate and private key.",
+      "invalid_certificate": "Check certificate, validity dates, primary host name and private key.",
       "invalid_wifi_ssid": "The Wi-Fi name must be printable and no longer than 32 UTF-8 bytes.",
       "invalid_notification_targets": "Select only notify entities.",
       "invalid_notification_setting": "Choose whether rejected PINs should trigger a notification.",
-      "invalid_notification_language": "Select English or German."
+      "invalid_notification_language": "Select English or German.",
+      "invalid_brand": "Check title, hex color or PNG (max 1 MB, 2048 pixels).",
+      "invalid_bell": "Check phones, configured opener and quiet hours. At least one bell action is required."
     },
     "abort": {
       "single_instance_allowed": "Only one guest access installation is supported.",

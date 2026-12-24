@@ -196,3 +196,26 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await result.json())["openers"][0]["state"],"opening")
         self.assertEqual(self.selected,[])
         self.assertEqual(self.open_calls,[])
+
+    async def test_installable_guest_assets_and_no_secret_cache(self):
+        from custom_components.digital_pinpad.branding import prepare_brand
+        from custom_components.digital_pinpad import webserver
+        base=Path(webserver.__file__).parent/"web"
+        assets={name:(base/name).read_text() for name in ("app.js","index.html","style.css","sw.js")}
+        async def unused(*args):
+            raise AssertionError("Asset requests must not invoke actions")
+        c=TestClient(TestServer(create_app(self.net,assets,unused,unused,unused,qr_png=b"",
+            brand=prepare_brand({"guest_title":"Test <Home>"},"."),require_tls=False)))
+        await c.start_server()
+        self.addAsyncCleanup(c.close)
+        for path in ("/","/sw.js","/manifest.webmanifest","/icon-192.png","/icon-512.png"):
+            r=await c.get(path,headers=self.headers())
+            self.assertEqual(r.status,200)
+            self.assertEqual(r.headers["Cache-Control"],"no-store")
+            if path=="/":
+                self.assertIn("Test &lt;Home&gt;",await r.text())
+            if path=="/sw.js":
+                self.assertNotIn("caches.",await r.text())
+            if path=="/manifest.webmanifest":
+                self.assertEqual((await r.json(content_type=None))["start_url"],"/")
+            self.assertEqual((await c.get(path,headers=self.headers(Host="other.invalid"))).status,403)

@@ -32,6 +32,9 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
             return {
                 "enabled": data["enabled"],
                 "url": runtime.network.origin,
+                "wifi": getattr(getattr(runtime, "entry", None), "data", {}).get("wifi_ssid", ""),
+                "tls_expiry": runtime.tls.expires.timestamp() if hasattr(runtime,"tls") else None,
+                "tls_error": getattr(getattr(runtime,"tls",None),"error",False),
                 "qr": base64.b64encode(runtime.qr_png).decode("ascii"),
                 "max_days": MAX_VALIDITY_DAYS,
                 "openers": runtime.opener_choices(),
@@ -40,6 +43,8 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                 "status_entities": runtime.status_entity_choices(),
                 "guests": [
                     {"id": g["id"], "name": g["name"], "expires": g["expires"],
+                     "starts": g.get("starts"), "use_count": g.get("use_count",0), "last_used": g.get("last_used"),
+                     "notify_usage": g.get("notify_usage",True), "greet": g.get("greet",False),
                      "remaining": g["remaining"], "paused": g.get("paused", False), "schedule": g.get("schedule"),
                      "active": eligible(g, now) and not g.get("paused", False),
                      "allowed_now": eligible(g, now) and within_schedule(g, now, runtime.timezone), "recoverable": bool(g.get("display_pin") and data.get("display_key")),
@@ -47,8 +52,8 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                     for g in data["guests"]
                 ],
                 "activity": [
-                    {"time": item["time"], "action": item["action"], "name": item["name"], "opener": item.get("opener"), "openers": item.get("openers", [])}
-                    for item in reversed(data["log"][-50:])
+                    {**({"guest_id": item["guest_id"]} if item.get("guest_id") else {}), "time": item["time"], "action": item["action"], "name": item["name"], "opener": item.get("opener"), "openers": item.get("openers", [])}
+                    for item in reversed(data["log"][-200:])
                 ],
             }
     if action == "reveal":
@@ -75,6 +80,9 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
         try:
             targets = validate_assignment(message.get("openers", [message["opener"]] if "opener" in message else [runtime.openers[0]]), runtime.openers)
             schedule = validate_schedule(message.get("schedule"))
+            options = {k:message[k] for k in ("starts","notify_usage","greet") if k in message}
+            if options:
+                return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets), schedule, **options)}
             if "schedule" in message:
                 return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets), schedule)}
             return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets))}
@@ -96,7 +104,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
             if action == "set_paused":
                 await runtime.set_guest_paused(guest_id, message.get("paused"))
             else:
-                changes = {key: message[key] for key in ("name", "pin", "days", "uses", "schedule", "openers") if key in message}
+                changes = {key: message[key] for key in ("name", "pin", "days", "uses", "schedule", "openers", "starts", "notify_usage", "greet") if key in message}
                 if "pin" in changes and (not isinstance(changes["pin"], str) or (changes["pin"] and not valid_new_pin(changes["pin"]))):
                     raise InvalidPinError("Invalid PIN")
                 await runtime.edit_guest(guest_id, changes)

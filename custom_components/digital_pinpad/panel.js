@@ -52,6 +52,10 @@
       border:0;border-radius:24px;min-height:28px;justify-content:flex-start; }
     .switch.on { background:var(--good);justify-content:flex-end; }
     .switch span { width:20px;height:20px;background:#fff;border-radius:50%;display:block; }
+    .filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    .filters select { min-width:110px; flex:1; }
+    .guest .actions { flex-wrap:wrap; }
+    .guest { grid-template-columns:minmax(0,1fr) !important; }
     .list { margin:0 -20px; }
     .guest { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px; align-items:center;padding:16px 20px;border-top:1px solid var(--line); }
     .guest-main { display:flex;align-items:center;gap:12px;min-width:0; }
@@ -111,7 +115,9 @@
   `;
   const de = {"Never expires": "Kein Ablauf", "Not configured": "Nicht konfiguriert", "Guest access": "Gästezugang", "Manage access PINs and share your guest keypad.": "Zugangs-PINs verwalten und den Gästezugang teilen.", "Active PINs": "Aktive PINs", "PIN access": "PIN-Zugang", "Enabled": "Aktiviert", "Disabled": "Deaktiviert", "Doorbell remains available": "Klingel bleibt verfügbar", "New PIN": "Neuer PIN", "Copy": "Kopieren", "Hide": "Ausblenden", "Guest PINs": "Gast-PINs", "Assign openers, reveal or revoke access codes.": "Öffner zuweisen, PINs anzeigen oder widerrufen.", "Revoke all": "Alle widerrufen", "No active PINs. Create a PIN to grant access.": "Keine gespeicherten PINs. Erstelle einen PIN für den Zugang.", "Recent activity": "Letzte Aktivitäten", "No activity yet.": "Noch keine Aktivitäten.", "Create a PIN": "PIN erstellen", "Guest name": "Gastname", "e.g. Family": "z. B. Familie", "Allowed openers": "Erlaubte Öffner", "Six-digit PIN": "Sechsstelliger PIN", "Leave blank to generate": "Leer lassen für zufälligen PIN", "Validity (days)": "Gültigkeit (Tage)", "0 = no expiry": "0 = kein Ablauf", "Max. openings": "Max. Öffnungen", "Shared across all selected openers; 0 = unlimited": "Für alle ausgewählten Öffner; 0 = unbegrenzt", "Create PIN": "PIN erstellen", "Guest QR code": "Gast-QR-Code", "QR code for the guest keypad": "QR-Code für den Gästezugang", "Print": "Drucken", "Open": "Öffnen", "Guests must join your local Wi-Fi before scanning.": "Gäste müssen vor dem Scannen mit deinem WLAN verbunden sein.", "Opener names": "Öffnernamen und Zustände", "Names guests see after entering a PIN. Leave blank for the Home Assistant name.": "Anzeigenamen für Gäste. Leer lassen für den Home-Assistant-Namen.", "Save name": "Namen speichern", "Settings": "Einstellungen", "Change the configured openers, bell, Wi-Fi name or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.": "Ändere Öffner, Klingel, WLAN, Benachrichtigungen oder HTTPS-Zertifikat in den Integrationseinstellungen. Der Sidebar-Eintrag lässt sich im Profil ausblenden.", "Integration settings": "Integrationseinstellungen", "Refresh": "Aktualisieren", "Loading…": "Lädt …", "Management unavailable": "Verwaltung nicht verfügbar", "Administrator access required": "Administratorzugriff erforderlich", "Check the integration, then refresh.": "Prüfe die Integration und aktualisiere.", "Sign in to Home Assistant with an administrator account.": "Melde dich als Home-Assistant-Administrator an.", "Unlimited openings": "Unbegrenzte Öffnungen", "Opens": "Öffnet", "None": "Keine", "Save openers": "Öffner speichern", "Access blocked until an opener is assigned.": "Kein Zugang, bis ein Öffner zugewiesen wird.", "Removed openers cannot be activated.": "Entfernte Öffner können nicht ausgelöst werden.", "Reveal": "Anzeigen", "PIN for": "PIN für", "Copy PIN": "PIN kopieren", "Created before recoverable PIN storage": "Vor der Speicherung wiederherstellbarer PINs erstellt", "Not recoverable": "Nicht wiederherstellbar", "Revoke PIN for": "PIN widerrufen für", "Revoke PIN": "PIN widerrufen", "Paused": "Pausiert", "Expired / exhausted": "Abgelaufen / aufgebraucht", "Outside access time": "Außerhalb des Zeitfensters", "Active": "Aktiv", "Edit": "Bearbeiten", "Pause": "Pausieren", "Resume": "Fortsetzen", "Edit PIN": "PIN bearbeiten", "New PIN (optional)": "Neuer PIN (optional)", "Leave blank to keep existing PIN": "Leer lassen, um PIN beizubehalten", "New validity (days from now)": "Neue Gültigkeit (Tage ab jetzt)", "New remaining openings": "Neue verbleibende Öffnungen", "Blank = unchanged; 0 = unlimited": "Leer = unverändert; 0 = unbegrenzt", "Save changes": "Änderungen speichern", "Cancel": "Abbrechen", "Access schedule": "Zugangszeiten", "Restrict access to selected days and hours": "Zugang auf ausgewählte Tage und Uhrzeiten beschränken", "Mon": "Mo", "Tue": "Di", "Wed": "Mi", "Thu": "Do", "Fri": "Fr", "Sat": "Sa", "Sun": "So", "From": "Von", "Until": "Bis", "Same start/end = entire selected day; overnight ends the following day.": "Gleiche Start-/Endzeit = ganzer ausgewählter Tag; bei Nachtfenstern endet der Zugang am Folgetag.", "Time zone": "Zeitzone", "Status source (optional)": "Zustandsquelle (optional)", "Automatic (cover / lock) or no feedback": "Automatisch (Tor / Schloss) oder keine Rückmeldung", "Save status source": "Zustandsquelle speichern", "Status source saved.": "Zustandsquelle gespeichert.", "Clear saved attempt limits": "Gespeicherte Versuchslimits zurücksetzen", "Clear persistent attempt limits? The short HTTP limit can remain active.": "Gespeicherte Versuchslimits zurücksetzen? Die kurze HTTP-Begrenzung kann weiter aktiv sein.", "Attempt limits cleared.": "Versuchslimits zurückgesetzt.", "PIN updated.": "PIN aktualisiert.", "PIN paused.": "PIN pausiert.", "PIN resumed.": "PIN fortgesetzt.", "Openers updated.": "Öffner aktualisiert.", "Display name saved.": "Anzeigename gespeichert.", "Guest PIN created.": "Gast-PIN erstellt.", "Door access updated.": "Zugang aktualisiert.", "Guest access revoked.": "Gastzugang widerrufen.", "All guest PINs revoked.": "Alle Gast-PINs widerrufen.", "PIN will hide automatically after 30 seconds.": "PIN wird nach 30 Sekunden ausgeblendet.", "Select at least one opener.": "Mindestens einen Öffner auswählen.", "Select at least one weekday.": "Mindestens einen Wochentag auswählen.", "Copied to clipboard.": "In die Zwischenablage kopiert.", "Clipboard unavailable. Select and copy the displayed value manually.": "Zwischenablage nicht verfügbar. Kopiere den Wert manuell.", "Could not complete the request. Refresh and check Home Assistant logs.": "Anfrage fehlgeschlagen. Aktualisiere und prüfe das HA-Protokoll.", "The change was saved, but refreshing failed. Use Refresh.": "Gespeichert, aber Aktualisierung fehlgeschlagen. Bitte aktualisieren.", "Revoke every guest PIN? This cannot be undone.": "Alle Gast-PINs widerrufen? Dies kann nicht rückgängig gemacht werden.", "PIN created": "PIN erstellt", "Opener changed": "Öffner geändert", "PIN revoked": "PIN widerrufen", "All PINs revoked": "Alle PINs widerrufen", "PIN access enabled": "PIN-Zugang aktiviert", "PIN access disabled": "PIN-Zugang deaktiviert", "Opening requested": "Öffnung angefordert", "Opening dispatched": "Öffnungsbefehl gesendet", "Opening failed": "Öffnung fehlgeschlagen", "Invalid PIN": "Ungültiger PIN", "PIN edited": "PIN bearbeitet", "PIN paused": "PIN pausiert", "PIN resumed": "PIN fortgesetzt", "Abuse detected": "Missbrauch erkannt", "Attempt limits reset": "Versuchslimits zurückgesetzt", "Unknown or inactive PIN": "Unbekannter oder inaktiver PIN", "Repeated rejected PINs": "Wiederholte abgelehnte PINs", "Admin": "Administrator", "state_open": "Offen", "state_closed": "Geschlossen", "state_opening": "Öffnet gerade", "state_closing": "Schließt gerade", "state_locked": "Verriegelt", "state_unlocked": "Entriegelt", "state_locking": "Verriegelt gerade", "state_unlocking": "Entriegelt gerade", "state_jammed": "Blockiert", "state_unknown": "Unbekannt", "state_unavailable": "Nicht verfügbar", "state_not_configured": "Keine Zustandsrückmeldung"};
   const enStates = {"state_open": "Open", "state_closed": "Closed", "state_opening": "Opening", "state_closing": "Closing", "state_locked": "Locked", "state_unlocked": "Unlocked", "state_locking": "Locking", "state_unlocking": "Unlocking", "state_jammed": "Jammed", "state_unknown": "Unknown", "state_unavailable": "Unavailable", "state_not_configured": "No status feedback"};
+  Object.assign(de,{"All PINs": "Alle PINs", "All events": "Alle Ereignisse", "All openers": "Alle Öffner", "Valid from": "Gültig ab", "Valid until": "Gültig bis", "Scheduled": "Geplant", "Notify on PIN use": "Bei PIN-Nutzung benachrichtigen", "Greet guest by name": "Gast mit Namen begrüßen", "Your guest access": "Dein Gästezugang", "Connect to the local Wi-Fi.": "Verbinde dich mit dem lokalen WLAN.", "Remaining openings": "Verbleibende Öffnungen", "Copy the invitation including the PIN to the clipboard?": "Einladung einschließlich PIN in die Zwischenablage kopieren?", "Sharing unavailable.": "Teilen nicht möglich.", "Share": "Teilen", "Last use": "Letzte Nutzung", "Requests": "Anfragen", "Bell approval": "Klingelfreigabe", "Bell opening dispatched": "Öffnungsbefehl nach Klingeln gesendet", "Certificate expires": "Zertifikat gültig bis", "Check certificate and key": "Zertifikat und Schlüssel prüfen", "Create PIN": "PIN erstellen", "Print": "Drucken", "Open": "Öffnen", "Copy": "Kopieren", "Integration settings": "Integrationseinstellungen", "New validity (days from now)": "Neue Gültigkeit (Tage ab Beginn bzw. heute)", "New validity (days from start or now)": "Neue Gültigkeit (Tage ab Beginn bzw. heute)"});
   const events = {
+    bell_approved:["bell-outline","Bell approval"],bell_dispatched:["door-open","Bell opening dispatched"],
     created:["account-plus-outline","PIN created"], opener_changed:["swap-horizontal","Opener changed"], revoked:["account-remove-outline","PIN revoked"],
     revoked_all:["account-multiple-remove-outline","All PINs revoked"], enabled:["lock-open-check-outline","PIN access enabled"],
     disabled:["lock-outline","PIN access disabled"], opening_requested:["door","Opening requested"],
@@ -121,7 +127,7 @@
     constructor() {
       super(); this.attachShadow({mode:"open"}); this.data=null; this.busy=false;
       this.error=""; this.notice=""; this.secret=null; this.timer=null;
-      this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this._started=false; this._generation=0; this.editing=null;
+      this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this.filters={};this._started=false; this._generation=0; this.editing=null;
       this._onVisibility=()=>{ if (document.hidden) this._hideSecret(); };
     }
     connectedCallback() {
@@ -132,11 +138,11 @@
     disconnectedCallback() {
       document.removeEventListener("visibilitychange",this._onVisibility);
       clearTimeout(this.timer); this.secret=null; this.data=null; this._started=false;
-      this._generation++; this.busy=false; this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this._render();
+      this._generation++; this.busy=false; this.filters={};this.editing=null;this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this._render();
     }
     set hass(value) {
       const wasAdmin=this._hass?.user?.is_admin; this._hass=value;
-      if (!value?.user?.is_admin) { this._generation++; this.data=null; this.secret=null; this._started=false; this.busy=false; if(this.isConnected) this._render(); return; }
+      if (!value?.user?.is_admin) { this._generation++; this.data=null; this.secret=null; this.filters={};this.editing=null;this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this._started=false; this.busy=false; if(this.isConnected) this._render(); return; }
       if(wasAdmin===false) this._started=false;
       if(this.isConnected && !this._started) this._load();
       const menu=this.shadowRoot.querySelector("ha-menu-button");
@@ -226,15 +232,66 @@
       if(!days.length)throw Error(this._t("Select at least one weekday."));
       return {days,start:v.get("start"),end:v.get("end")};
     }
+    _local(stamp) {
+      if(!stamp)return "";
+      const options={timeZone:this.data.timezone||"UTC",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"};
+      const fields=Object.fromEntries(new Intl.DateTimeFormat("en-GB",options).formatToParts(new Date(stamp*1000)).map(x=>[x.type,x.value]));
+      return fields.year+"-"+fields.month+"-"+fields.day+"T"+fields.hour+":"+fields.minute;
+    }
+    _preferences(g,disabled) {
+      const t=x=>this._t(x);
+      return `<label>${t("Valid from")} (${esc(this.data.timezone||"UTC")})<input type="datetime-local" name="starts" value="${esc(g.startInput??this._local(g.starts))}" ${disabled}></label>
+        <label class="opener-choice"><input type="checkbox" name="notify_usage" ${g.notify_usage!==false?"checked":""} ${disabled}>${t("Notify on PIN use")}</label>
+        <label class="opener-choice"><input type="checkbox" name="greet" ${g.greet?"checked":""} ${disabled}>${t("Greet guest by name")}</label>`;
+    }
+    _prefs(v) {return {starts:v.get("starts")||"",greet:v.has("greet"),notify_usage:v.has("notify_usage")};}
+    _invitation(g) {
+      if(!this.secret||this.secret.id!==g.id||!this._hass?.user?.is_admin)return "";
+      const t=x=>this._t(x), d=this.data;
+      const lines=[t("Your guest access"),d.wifi?"Wi-Fi · "+d.wifi:t("Connect to the local Wi-Fi."),d.url,"PIN · "+this.secret.pin,
+        t("Opens")+" · "+g.openers.filter(id=>d.openers.some(o=>o.id===id)).map(id=>this._openerName(id)).join(", ")];
+      if(g.starts)lines.push(t("Valid from")+" "+this._local(g.starts).replace("T"," "));
+      lines.push(g.expires?t("Valid until")+" "+this._local(g.expires).replace("T"," "):t("Never expires"));
+      if(g.remaining!==null)lines.push(t("Remaining openings")+" · "+g.remaining);
+      if(g.schedule)lines.push(g.schedule.days.map(i=>t(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i])).join(", ")+" · "+g.schedule.start+"–"+g.schedule.end);
+      if(g.starts||g.expires||g.schedule)lines.push(d.timezone||"UTC");
+      return lines.join("\n");
+    }
+    async _share(g) {
+      const text=this._invitation(g);
+      if(!text||g.paused||!g.opener_configured||g.remaining===0||(g.expires&&g.expires<=Date.now()/1000))return;
+      if(!navigator.share){
+        if(window.confirm(this._t("Copy the invitation including the PIN to the clipboard?")))await this._copy(text);
+        return;
+      }
+      try{await navigator.share({text});}catch(e){if(e.name!=="AbortError"){this.error=this._t("Sharing unavailable.");this._render();}}
+    }
+    _filters() {
+      const rows=this.data.activity, t=x=>this._t(x);
+      const guests=new Map(this.data.guests.map(g=>[g.id,g.name]));
+      const ops=new Set(), actions=new Set();
+      for(const row of rows){
+        if(row.guest_id&&!guests.has(row.guest_id))guests.set(row.guest_id,row.name);
+        if(row.opener)ops.add(row.opener);
+        for(const id of row.openers||[])ops.add(id);
+        actions.add(row.action);
+      }
+      const select=(key,label,values)=>`<select data-filter="${key}" aria-label="${t(label)}"><option value="">${t(label)}</option>${values.map(([id,text])=>`<option value="${esc(id)}" ${this.filters[key]===id?"selected":""}>${esc(text)}</option>`).join("")}</select>`;
+      return `<div class="filters">${select("guest","All PINs",[...guests])}${select("opener","All openers",[...ops].map(id=>[id,this._openerName(id)]))}${select("action","All events",[...actions].map(a=>[a,t(events[a]?.[1]||a)]))}</div>`;
+    }
+    _matches(row) {
+      const {guest,opener,action}=this.filters;
+      return (!guest||guest===row.guest_id)&&(!opener||opener===row.opener||row.openers?.includes(opener))&&(!action||action===row.action);
+    }
     _editForm(g) {
       const t=x=>this._t(x), disabled=this.busy?"disabled":"";
       return `<form class="guest-edit" data-edit-guest="${esc(g.id)}">
         <h3>${t("Edit PIN")}</h3>
         <label>${t("Guest name")}<input name="name" value="${esc(g.name)}" required maxlength="60" ${disabled}></label>
         <label>${t("New PIN (optional)")}<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="${t("Leave blank to keep existing PIN")}" ${disabled}></label>
-        <div class="two"><label>${t("New validity (days from now)")}<input name="days" type="number" min="0" max="${esc(this.data.max_days)}" step="1" ${disabled}><small>${t("Blank = unchanged; 0 = unlimited")}</small></label>
+        <div class="two"><label>${t("New validity (days from start or now)")}<input name="days" type="number" min="0" max="${esc(this.data.max_days)}" step="1" ${disabled}><small>${t("Blank = unchanged; 0 = unlimited")}</small></label>
         <label>${t("New remaining openings")}<input name="uses" type="number" min="0" max="500" step="1" ${disabled}><small>${t("Blank = unchanged; 0 = unlimited")}</small></label></div>
-        ${this._scheduleFields(g.schedule,disabled)}
+        ${this._preferences(g,disabled)}${this._scheduleFields(g.schedule,disabled)}
         <div class="links"><button class="primary" type="submit" ${disabled}>${t("Save changes")}</button><button type="button" data-action="cancel-edit">${t("Cancel")}</button></div></form>`;
     }
     _stateOptions(opener) {
@@ -247,12 +304,13 @@
       const t=x=>this._t(x), visible=this.secret?.id===g.id;
       const german=this._hass?.locale?.language?.toLowerCase().startsWith("de");
       const left=g.remaining===null?t("Unlimited openings"):german?`${g.remaining} Öffnungen übrig`:`${g.remaining} opening${g.remaining===1?"":"s"} left`;
-      const state=g.paused?"Paused":g.active===false?"Expired / exhausted":g.allowed_now===false?"Outside access time":"Active";
+      const state=g.paused?"Paused":g.starts>Date.now()/1000?"Scheduled":g.active===false?"Expired / exhausted":g.allowed_now===false?"Outside access time":"Active";
       const days=g.schedule?.days?.map(i=>t(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i])).join(", ");
       return `<div class="guest"><div class="guest-main"><div class="avatar">${icon("account-outline")}</div>
-        <div class="guest-info"><div class="name">${esc(g.name)} <span class="guest-state">${t(state)}</span></div><div class="details"><span>${esc(this._date(g.expires))}</span><span>${esc(left)}</span></div>${g.schedule?`<small>${esc(days)} · ${esc(g.schedule.start)}–${esc(g.schedule.end)}</small>`:""}<div class="opener-label">${t("Opens")}: ${esc(g.openers.map(o=>this._openerName(o)).join(", ")||t("None"))}</div><form class="opener-editor" data-guest-openers="${esc(g.id)}"><div class="opener-choices">${this._openerCheckboxes(g.openers,this.busy?"disabled":"")}</div><button type="submit" ${this.busy?"disabled":""}>${t("Save openers")}</button></form>${g.opener_configured?"":`<small>${t("Access blocked until an opener is assigned.")}</small>`}${g.openers.some(id=>!this.data.openers.some(o=>o.id===id))?`<small>${t("Removed openers cannot be activated.")}</small>`:""}</div></div>
+        <div class="guest-info"><div class="name">${esc(g.name)} <span class="guest-state">${t(state)}</span></div><div class="details">${g.starts?`<span>${t("Valid from")} ${esc(this._local(g.starts).replace("T"," "))} ${esc(this.data.timezone)}</span>`:""}<span>${t("Requests")} · ${esc(g.use_count||0)}</span><span>${t("Last use")} · ${g.last_used?esc(this._date(g.last_used)):"—"}</span><span>${esc(this._date(g.expires))}</span><span>${esc(left)}</span></div>${g.schedule?`<small>${esc(days)} · ${esc(g.schedule.start)}–${esc(g.schedule.end)}</small>`:""}<div class="opener-label">${t("Opens")}: ${esc(g.openers.map(o=>this._openerName(o)).join(", ")||t("None"))}</div><form class="opener-editor" data-guest-openers="${esc(g.id)}"><div class="opener-choices">${this._openerCheckboxes(g.openers,this.busy?"disabled":"")}</div><button type="submit" ${this.busy?"disabled":""}>${t("Save openers")}</button></form>${g.opener_configured?"":`<small>${t("Access blocked until an opener is assigned.")}</small>`}${g.openers.some(id=>!this.data.openers.some(o=>o.id===id))?`<small>${t("Removed openers cannot be activated.")}</small>`:""}</div></div>
         <div class="actions"><button data-action="edit" data-id="${esc(g.id)}" ${this.busy?"disabled":""}>${t("Edit")}</button><button data-action="pause" data-id="${esc(g.id)}" ${this.busy?"disabled":""}>${t(g.paused?"Resume":"Pause")}</button>${g.recoverable?`<span class="pin">${visible?esc(this.secret.pin):"••••••"}</span>
         <button class="icon-button" data-action="${visible?"hide":"reveal"}" data-id="${esc(g.id)}" aria-label="${t(visible?"Hide":"Reveal")} ${t("PIN for")} ${esc(g.name)}" title="${t(visible?"Hide":"Reveal")} PIN" ${this.busy?"disabled":""}>${icon(visible?"eye-off-outline":"eye-outline")}</button>
+        ${visible&&!g.paused&&g.opener_configured&&g.remaining!==0&&(!g.expires||g.expires>Date.now()/1000)?`<button data-action="share" data-id="${esc(g.id)}">${icon("share-variant")}${t("Share")}</button>`:""}
         ${visible?`<button class="icon-button" data-action="copy-pin" title="${t("Copy PIN")}" aria-label="${t("Copy PIN")}">${icon("content-copy")}</button>`:""}`:`<span class="legacy" title="${t("Created before recoverable PIN storage")}">${t("Not recoverable")}</span>`}
         <button class="icon-button danger" data-action="revoke" data-id="${esc(g.id)}" aria-label="${t("Revoke PIN for")} ${esc(g.name)}" title="${t("Revoke PIN")}" ${this.busy?"disabled":""}>${icon("delete-outline")}</button></div>${this.editing===g.id?this._editForm(g):""}</div>`;
     }
@@ -267,13 +325,13 @@
          <div class="overview"><div class="card metric"><div class="metric-icon">${icon("account-key-outline")}</div><div class="metric-text"><small>${t("Active PINs")}</small><div class="value">${d.guests.filter(g=>g.opener_configured&&g.active!==false&&!g.paused).length}</div></div></div>
          <div class="card metric"><div class="metric-icon">${icon("lock-outline")}</div><div class="metric-text"><small>${t("PIN access")}</small><div class="status"><span class="dot ${d.enabled?"":"off"}"></span>${t(d.enabled?"Enabled":"Disabled")}</div><small>${t("Doorbell remains available")}</small></div>
          <button class="switch ${d.enabled?"on":""}" role="switch" aria-label="${t("PIN access")}" aria-checked="${d.enabled}" data-action="toggle" ${disabled}><span></span></button></div></div>
-         ${this.secret&&this.secret.id===null?`<div class="secret"><span>${t("New PIN")}</span><strong class="pin">${esc(this.secret.pin)}</strong><span class="spacer"></span><button data-action="copy-pin">${icon("content-copy")}Copy</button><button data-action="hide">${t("Hide")}</button></div>`:""}
+         ${this.secret&&this.secret.id===null?`<div class="secret"><span>${t("New PIN")}</span><strong class="pin">${esc(this.secret.pin)}</strong><span class="spacer"></span><button data-action="copy-pin">${icon("content-copy")}${t("Copy")}</button><button data-action="hide">${t("Hide")}</button></div>`:""}
          <div class="layout"><div class="column">
           <section class="card section guest-section"><div class="section-title"><div><h2>${t("Guest PINs")}</h2><p class="muted">${t("Assign openers, reveal or revoke access codes.")}</p></div>
           <button class="danger" data-action="revoke-all" ${disabled||(!d.guests.length?"disabled":"")}>${t("Revoke all")}</button></div>
           <div class="list">${d.guests.length?d.guests.map(g=>this._guest(g)).join(""):`<div class="empty">${icon("account-key-outline")}<p>${t("No active PINs. Create a PIN to grant access.")}</p></div>`}</div></section>
-          <section class="card section activity-section"><div class="section-title"><h2>${t("Recent activity")}</h2></div><div class="activity">
-          ${d.activity.length?d.activity.map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark ${["invalid_pin","abuse_detected"].includes(a.action)?"invalid":""}">${icon(ic)}</span><div class="event-text"><strong>${esc(t(label))}</strong><p class="muted">${esc(["invalid_pin","abuse_detected","limits_cleared"].includes(a.action)?t(a.name):a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):a.openers?.length?" · "+esc(a.openers.map(o=>this._openerName(o)).join(", ")):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">${t("No activity yet.")}</p>`}</div></section>
+          <section class="card section activity-section"><div class="section-title"><h2>${t("Recent activity")}</h2></div>${this._filters()}<div class="activity">
+          ${d.activity.some(a=>this._matches(a))?d.activity.filter(a=>this._matches(a)).map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark ${["invalid_pin","abuse_detected"].includes(a.action)?"invalid":""}">${icon(ic)}</span><div class="event-text"><strong>${esc(t(label))}</strong><p class="muted">${esc(["invalid_pin","abuse_detected","limits_cleared"].includes(a.action)?t(a.name):a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):a.openers?.length?" · "+esc(a.openers.map(o=>this._openerName(o)).join(", ")):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">${t("No activity yet.")}</p>`}</div></section>
          </div><div class="column">
           <section class="card section create-section"><div class="section-title"><h2>${t("Create a PIN")}</h2></div><form id="create-pin">
           <label>${t("Guest name")}<input name="name" required maxlength="60" placeholder="${t("e.g. Family")}" value="${esc(this.draft.name)}" ${disabled}></label>
@@ -281,21 +339,22 @@
           <label>${t("Six-digit PIN")}<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="${t("Leave blank to generate")}" ${disabled}></label>
           <div class="two"><label>${t("Validity (days)")}<input name="days" type="number" min="0" max="${esc(d.max_days)}" step="1" required value="${esc(this.draft.days)}" ${disabled}><small>${t("0 = no expiry")}</small></label>
           <label>${t("Max. openings")}<input name="uses" type="number" min="0" max="500" step="1" required value="${esc(this.draft.uses)}" ${disabled}><small>${t("Shared across all selected openers; 0 = unlimited")}</small></label></div>
-          ${this._scheduleFields(this.draft.schedule,disabled)}
-          <button class="primary full" type="submit" ${disabled}>${icon("plus")}Create PIN</button></form></section>
+          ${this._preferences(this.draft,disabled)}${this._scheduleFields(this.draft.schedule,disabled)}
+          <button class="primary full" type="submit" ${disabled}>${icon("plus")}${t("Create PIN")}</button></form></section>
           <section class="card section qr-section"><div class="section-title"><h2>${t("Guest QR code")}</h2></div>
           <img class="qr" src="data:image/png;base64,${esc(d.qr)}" alt="${t("QR code for the guest keypad")}">
           <p class="url">${esc(d.url)}</p><div class="links"><a class="button" download="digital-pinpad-qr.png" href="data:image/png;base64,${esc(d.qr)}">${icon("download")}PNG</a>
-          <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/qr">${icon("printer-outline")}Print</a>
-          <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/">${icon("open-in-new")}Open</a></div>
+          <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/qr">${icon("printer-outline")}${t("Print")}</a>
+          <a class="button" target="_blank" rel="noopener noreferrer" href="${esc(d.url)}/">${icon("open-in-new")}${t("Open")}</a></div>
           <p class="muted" style="font-size:12px;margin-top:14px;text-align:center">${t("Guests must join your local Wi-Fi before scanning.")}</p></section>
           <section class="card section settings-section"><div class="section-title"><h2>${t("Opener names")}</h2></div>
           <p class="muted">${t("Names guests see after entering a PIN. Leave blank for the Home Assistant name.")}</p>
           ${d.openers.map(o=>`<form class="alias-form" data-alias-opener="${esc(o.id)}"><label>${esc(o.id)}<input name="name" maxlength="80" value="${esc(o.alias||"")}" placeholder="${esc(o.name)}" ${disabled}></label><button type="submit" ${disabled}>${t("Save name")}</button></form><form class="alias-form" data-status-opener="${esc(o.id)}"><label>${t("Status source (optional)")}<select name="source" ${disabled}>${this._stateOptions(o)}</select></label><small>${esc(t("state_"+(o.state||"not_configured")))}</small><button type="submit" ${disabled}>${t("Save status source")}</button></form>`).join("")}</section>
           <section class="card section settings-section"><div class="section-title"><h2>${t("Settings")}</h2></div>
+          ${d.tls_expiry?`<p class="muted">${t("Certificate expires")} · ${esc(this._date(d.tls_expiry))}</p>`:""}${d.tls_error?`<p role="alert">${t("Check certificate and key")}</p>`:""}
           <button data-action="clear-limits" ${disabled}>${t("Clear saved attempt limits")}</button>
           <p class="muted" style="font-size:13px;margin-bottom:12px">${t("Change the configured openers, bell, Wi-Fi name or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.")}</p>
-          <a class="button" href="/config/integrations">Integration settings ${icon("chevron-right")}</a></section>
+          <a class="button" href="/config/integrations">${t("Integration settings")} ${icon("chevron-right")}</a></section>
          </div></div>`;
       this.shadowRoot.innerHTML=`<style>${styles}</style>${head}<main>${message}${content}</main>`;
       const menu=this.shadowRoot.querySelector("ha-menu-button");if(menu){menu.hass=this._hass;menu.narrow=this._narrow;}
@@ -304,16 +363,17 @@
       this.shadowRoot.querySelectorAll("[data-alias-opener]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._mutate("set_opener_name",{opener:form.dataset.aliasOpener,name:new FormData(form).get("name")},"Display name saved.");}));
       this.shadowRoot.querySelectorAll("[data-status-opener]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._mutate("set_state_source",{opener:form.dataset.statusOpener,state_source:new FormData(form).get("source")},"Status source saved.");}));
       this.shadowRoot.querySelectorAll("[data-edit-guest]").forEach(form=>form.addEventListener("submit",e=>{
-        e.preventDefault();const v=new FormData(form);const fields={guest_id:form.dataset.editGuest,name:v.get("name"),pin:v.get("pin"),confirm:true};
+        e.preventDefault();const v=new FormData(form);const fields={...this._prefs(v),guest_id:form.dataset.editGuest,name:v.get("name"),pin:v.get("pin"),confirm:true};
         try{fields.schedule=this._readSchedule(v);}catch(err){this.error=err.message;this._render();return;}
         for(const key of ["days","uses"])if(v.get(key)!=="")fields[key]=Number(v.get(key));
         this._mutate("edit",fields,"PIN updated.");
       }));
+      this.shadowRoot.querySelectorAll("[data-filter]").forEach(el=>el.addEventListener("change",()=>{this.filters[el.dataset.filter]=el.value;this._render();}));
       const form=this.shadowRoot.querySelector("#create-pin");
       if(form) {
-        const updateDraft=()=>{const v=new FormData(form);this.draft={name:v.get("name"),days:v.get("days"),uses:v.get("uses"),openers:v.getAll("openers"),schedule:v.has("restrict")?{days:v.getAll("weekday").map(Number),start:v.get("start"),end:v.get("end")}:null};};
+        const updateDraft=()=>{const v=new FormData(form);this.draft={...this._prefs(v),startInput:v.get("starts"),name:v.get("name"),days:v.get("days"),uses:v.get("uses"),openers:v.getAll("openers"),schedule:v.has("restrict")?{days:v.getAll("weekday").map(Number),start:v.get("start"),end:v.get("end")}:null};};
         form.addEventListener("input",updateDraft); form.addEventListener("change",updateDraft);
-        form.addEventListener("submit",e=>{e.preventDefault();const v=new FormData(form);const fields={name:v.get("name"),pin:v.get("pin"),days:Number(v.get("days")),uses:Number(v.get("uses")),openers:v.getAll("openers")};if(!fields.openers.length){this.error=this._t("Select at least one opener.");this._render();return;}try{fields.schedule=this._readSchedule(v);}catch(err){this.error=err.message;this._render();return;}this._mutate("create",fields,"Guest PIN created.");});
+        form.addEventListener("submit",e=>{e.preventDefault();const v=new FormData(form);const fields={...this._prefs(v),name:v.get("name"),pin:v.get("pin"),days:Number(v.get("days")),uses:Number(v.get("uses")),openers:v.getAll("openers")};if(!fields.openers.length){this.error=this._t("Select at least one opener.");this._render();return;}try{fields.schedule=this._readSchedule(v);}catch(err){this.error=err.message;this._render();return;}this._mutate("create",fields,"Guest PIN created.");});
       }
     }
     _action(action,id) {
@@ -322,6 +382,7 @@
       if(action==="hide") return this._hideSecret();
       if(action==="copy-pin"&&this.secret) return this._copy(this.secret.pin);
       if(this.busy||!this.data) return;
+      if(action==="share"&&g)return this._share(g);
       if(action==="edit"&&g){this.editing=this.editing===id?null:id;this._render();return;}
       if(action==="cancel-edit"){this.editing=null;this._render();return;}
       if(action==="pause"&&g) return this._mutate("set_paused",{guest_id:id,paused:!g.paused,confirm:true},g.paused?"PIN resumed.":"PIN paused.");

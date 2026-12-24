@@ -28,6 +28,12 @@ async def async_setup_entry(hass, entry):
     runtime = DigitalPinpad(hass, entry)
     await runtime.start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "switch"])
+    except Exception:
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        await runtime.close()
+        raise
     # The guest server remains operational if the optional frontend cannot register.
     try:
         from .panel import async_register_admin_panel
@@ -37,6 +43,8 @@ async def async_setup_entry(hass, entry):
     return True
 
 async def async_unload_entry(hass, entry):
+    if not await hass.config_entries.async_unload_platforms(entry, ["sensor", "switch"]):
+        return False
     runtime = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     try:
         from .panel import remove_admin_panel

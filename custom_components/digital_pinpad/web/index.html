@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Digitales Pinpad</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
@@ -11,9 +14,10 @@
 <body>
   <main>
     <header>
-      <div class="door-icon" aria-hidden="true">⌑</div>
-      <h1 id="page-title">Digitales Pinpad</h1>
+      <img class="door-icon" src="/icon-192.png" alt="">
+      <h1 id="page-title" data-brand="">Digitales Pinpad</h1>
       <label class="language"><span id="language-label">Sprache</span><select id="language"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+      <p id="greeting" hidden></p>
       <p id="instruction">Gib deinen Zugangscode ein.</p>
     </header>
     <form id="pin-form" autocomplete="off">

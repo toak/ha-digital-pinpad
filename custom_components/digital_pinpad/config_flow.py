@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import time
-import voluptuous as vol
+try:
+    import probatio as vol
+except ImportError:
+    import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import network
 from homeassistant.exceptions import HomeAssistantError
@@ -12,14 +15,18 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS, PANEL_PATH
 from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin, valid_wifi_ssid
-from .runtime import prepare_files
+from .certificates import load_pair
+from .branding import prepare_brand
+from .doorbell import phones
+import re
 from .notifications import configured_notification_targets, configured_invalid_pin_alerts, configured_notification_language
 from .openers import configured_openers, InvalidOpenerError, GuestNotFoundError
 
 def entity_field(domains, *, multiple=False):
     return selector.EntitySelector(selector.EntitySelectorConfig(domain=list(domains), multiple=multiple))
 
-def setup_schema():
+def setup_schema(hass):
+    choices = [{"value":key,"label":info[2]} for key,info in phones(hass).items()]
     return vol.Schema({
         vol.Required("door"): entity_field(OPEN_DOMAINS),
         vol.Optional("additional_openers", default=[]): entity_field(OPEN_DOMAINS, multiple=True),
@@ -27,6 +34,16 @@ def setup_schema():
         vol.Optional("notification_targets", default=[]): entity_field(("notify",), multiple=True),
         vol.Optional("notify_invalid_pin", default=False): bool,
         vol.Optional("notification_language", default="en"): selector.SelectSelector(selector.SelectSelectorConfig(options=[{"value":"en","label":"English"},{"value":"de","label":"Deutsch"}], mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Optional("bell_phones",default=[]): selector.SelectSelector(selector.SelectSelectorConfig(options=choices,multiple=True,mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Optional("bell_opener"): entity_field(OPEN_DOMAINS),
+        vol.Optional("automation_switch",default=False): bool,
+        vol.Optional("quiet_enabled",default=False): bool,
+        vol.Optional("quiet_start",default="21:00"): str,
+        vol.Optional("quiet_end",default="07:00"): str,
+        vol.Optional("quiet_bell"): entity_field(BELL_DOMAINS),
+        vol.Optional("guest_title",default=""): str,
+        vol.Optional("guest_color",default="#21744f"): str,
+        vol.Optional("custom_logo",default=False): bool,
         vol.Optional("bind", default="0.0.0.0"): str,
         vol.Optional("subnet", default=""): str,
         vol.Required("port", default=DEFAULT_PORT): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
@@ -70,12 +87,27 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             language = configured_notification_language(user_input)
         except ValueError:
             return {"notification_language": "invalid_notification_language"}
+        devices = phones(self.hass)
+        for field in ("quiet_bell","bell_opener"):
+            user_input[field] = user_input.get(field) or ""
+        if (user_input["quiet_bell"] in openers or
+                (user_input["bell_opener"] and (user_input["bell_opener"] not in openers or not user_input["bell_phones"])) or
+                any(k not in devices for k in user_input["bell_phones"]) or
+                (user_input["quiet_enabled"] and not (user_input["quiet_bell"] or user_input["bell_phones"])) or
+                user_input["quiet_start"] == user_input["quiet_end"] or
+                any(not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", user_input[k]) for k in ("quiet_start","quiet_end"))):
+            return {"base":"invalid_bell"}
+        try:
+            await self.hass.async_add_executor_job(prepare_brand,user_input,self.hass.config.config_dir)
+        except (OSError,ValueError,ImportError):
+            return {"base":"invalid_brand"}
+        user_input["bell_users"] = {k:devices[k][1] for k in user_input["bell_phones"]}
         wifi_ssid = user_input.get("wifi_ssid") or ""
         if not valid_wifi_ssid(wifi_ssid):
             return {"wifi_ssid": "invalid_wifi_ssid"}
         try:
-            await self.hass.async_add_executor_job(prepare_files, user_input["certificate"], user_input["private_key"])
-        except (OSError, ValueError):
+            await self.hass.async_add_executor_job(load_pair, user_input["certificate"], user_input["private_key"], settings.host.split(":")[0])
+        except (OSError, ValueError, TypeError):
             return {"base": "invalid_certificate"}
         # Explicitly persist defaults, including a cleared subnet override,
         # so reconfiguration cannot accidentally retain the previous CIDR.
@@ -99,9 +131,9 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(title="Digital PIN Pad", data=user_input)
         detected = await self._detect_network() or ("—", "—")
         if user_input is None:
-            schema = setup_schema()
+            schema = setup_schema(self.hass)
         else:
-            schema = self.add_suggested_values_to_schema(setup_schema(), user_input)
+            schema = self.add_suggested_values_to_schema(setup_schema(self.hass), user_input)
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors,
             description_placeholders={"detected_bind": detected[0], "detected_subnet": detected[1]})
 
@@ -116,7 +148,7 @@ class DigitalPinpadConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(entry, data_updates=user_input)
         detected = await self._detect_network() or ("—", "—")
         schema = self.add_suggested_values_to_schema(
-            setup_schema(), dict(entry.data) if user_input is None else user_input
+            setup_schema(self.hass), {k:v for k,v in (entry.data if user_input is None else user_input).items() if v != "" or k not in ("bell_opener","quiet_bell")}
         )
         return self.async_show_form(step_id="reconfigure", errors=errors, data_schema=schema,
             description_placeholders={"detected_bind": detected[0], "detected_subnet": detected[1]})

@@ -19,12 +19,25 @@
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)",
-          "notification_language": "Sprache der Benachrichtigungen"
+          "notification_language": "Sprache der Benachrichtigungen",
+          "bell_phones": "Companion-Handys für Klingelmeldungen",
+          "bell_opener": "Öffnen über diese Handys erlauben (optional)",
+          "quiet_enabled": "Ruhezeit aktivieren",
+          "quiet_start": "Ruhe ab (HH:MM)",
+          "quiet_end": "Ruhe bis (HH:MM)",
+          "quiet_bell": "Alternative Klingelaktion während der Ruhezeit (optional)",
+          "guest_title": "Titel für Gäste (optional)",
+          "guest_color": "Akzentfarbe (#RRGGBB)",
+          "custom_logo": "Eigenes Logo aus /config/digital_pinpad_logo.png verwenden",
+          "automation_switch": "PIN-Schalter für Automationen freigeben"
         },
         "data_description": {
           "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung und optional bei abgelehnten PINs benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren.",
           "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus.",
-          "notification_language": "Sprache für PIN- und Sicherheitsmeldungen."
+          "notification_language": "Sprache für PIN- und Sicherheitsmeldungen.",
+          "bell_opener": "Nur einen bereits konfigurierten Öffner auswählen. Einmalige Freigabe für 60 Sekunden. Nur vertrauenswürdige Handys verwenden.",
+          "quiet_bell": "Ersetzt die normale Klingel. Leer lassen für reine Handybenachrichtigungen.",
+          "automation_switch": "Standardmäßig nur für Administratoren. Bei Aktivierung können auch Automationen ohne Benutzerkontext mit übergeordnetem Ereignis schalten."
         }
       },
       "reconfigure": {
@@ -44,22 +57,37 @@
           "certificate": "Pfad zum TLS-Zertifikat",
           "private_key": "Pfad zum privaten TLS-Schlüssel",
           "additional_hosts": "Weitere erlaubte Hostnamen (optional, kommagetrennt)",
-          "notification_language": "Sprache der Benachrichtigungen"
+          "notification_language": "Sprache der Benachrichtigungen",
+          "bell_phones": "Companion-Handys für Klingelmeldungen",
+          "bell_opener": "Öffnen über diese Handys erlauben (optional)",
+          "quiet_enabled": "Ruhezeit aktivieren",
+          "quiet_start": "Ruhe ab (HH:MM)",
+          "quiet_end": "Ruhe bis (HH:MM)",
+          "quiet_bell": "Alternative Klingelaktion während der Ruhezeit (optional)",
+          "guest_title": "Titel für Gäste (optional)",
+          "guest_color": "Akzentfarbe (#RRGGBB)",
+          "custom_logo": "Eigenes Logo aus /config/digital_pinpad_logo.png verwenden",
+          "automation_switch": "PIN-Schalter für Automationen freigeben"
         },
         "data_description": {
           "notification_targets": "Wähle die Notify-Entitäten, die bei jeder mit einem gültigen PIN angeforderten Öffnung und optional bei abgelehnten PINs benachrichtigt werden. Leer lassen, um die Benachrichtigungen zu deaktivieren.",
           "notify_invalid_pin": "Optional: Bei einem geprüften, abgelehnten PIN wird eine Nachricht an die ausgewählten Empfänger gesendet. Die PIN selbst wird nicht mitgeschickt. Rate-limited Anfragen lösen keine zusätzliche Meldung aus.",
-          "notification_language": "Sprache für PIN- und Sicherheitsmeldungen."
+          "notification_language": "Sprache für PIN- und Sicherheitsmeldungen.",
+          "bell_opener": "Nur einen bereits konfigurierten Öffner auswählen. Einmalige Freigabe für 60 Sekunden. Nur vertrauenswürdige Handys verwenden.",
+          "quiet_bell": "Ersetzt die normale Klingel. Leer lassen für reine Handybenachrichtigungen.",
+          "automation_switch": "Standardmäßig nur für Administratoren. Bei Aktivierung können auch Automationen ohne Benutzerkontext mit übergeordnetem Ereignis schalten."
         }
       }
     },
     "error": {
       "invalid_settings": "Bitte Netzwerk, HTTPS-Adresse, Port und unterschiedliche Öffner/Klingel prüfen.",
-      "invalid_certificate": "TLS-Zertifikat oder Schlüssel konnte nicht geladen werden.",
+      "invalid_certificate": "Zertifikat, Gültigkeit, Haupt-Hostname und privaten Schlüssel prüfen.",
       "invalid_wifi_ssid": "Der WLAN-Name darf höchstens 32 UTF-8-Bytes und keine Steuerzeichen enthalten.",
       "invalid_notification_targets": "Bitte nur Notify-Entitäten auswählen.",
       "invalid_notification_setting": "Bitte wähle, ob ungültige PINs gemeldet werden sollen.",
-      "invalid_notification_language": "Bitte Deutsch oder Englisch wählen."
+      "invalid_notification_language": "Bitte Deutsch oder Englisch wählen.",
+      "invalid_brand": "Titel, Hex-Farbe oder PNG prüfen (max. 1 MB, 2048 Pixel).",
+      "invalid_bell": "Handys, Öffner und Ruhezeit prüfen. Mindestens eine Aktion muss verfügbar sein."
     },
     "abort": {
       "single_instance_allowed": "Es wird nur ein Gästezugang unterstützt.",
