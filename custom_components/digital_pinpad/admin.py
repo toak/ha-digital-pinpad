@@ -18,6 +18,12 @@ class AdminError(Exception):
         self.code = code
 
 
+def _duplicate_error(exc: DuplicatePinError) -> AdminError:
+    # Let the authenticated panel resolve the name from its existing guest list.
+    suffix = f" [{exc.guest_id}]" if exc.guest_id else ""
+    return AdminError("duplicate_pin", "This PIN already belongs to a saved guest." + suffix)
+
+
 async def admin_operation(runtime, message: dict, *, is_admin: bool):
     """Never return credential material except an explicitly requested PIN."""
     if not is_admin:
@@ -91,7 +97,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
         except InvalidPinError as exc:
             raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.") from exc
         except DuplicatePinError as exc:
-            raise AdminError("duplicate_pin", "This PIN already belongs to a saved guest.") from exc
+            raise _duplicate_error(exc) from exc
         except ValueError as exc:
             raise AdminError("invalid_guest", "Check guest details and the maximum of 50 saved PINs.") from exc
     if action in ("edit", "set_paused"):
@@ -107,6 +113,10 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                 changes = {key: message[key] for key in ("name", "pin", "days", "uses", "schedule", "openers", "starts", "notify_usage", "greet") if key in message}
                 if "pin" in changes and (not isinstance(changes["pin"], str) or (changes["pin"] and not valid_new_pin(changes["pin"]))):
                     raise InvalidPinError("Invalid PIN")
+                if changes.get("pin") and message.get("replace_pin") is not True:
+                    raise AdminError("confirmation_required", "Confirm replacing the existing PIN.")
+                if message.get("replace_pin") is True and not changes.get("pin"):
+                    raise InvalidPinError("Missing replacement PIN")
                 await runtime.edit_guest(guest_id, changes)
         except GuestNotFoundError as exc:
             raise AdminError("not_found", "This PIN does not exist.") from exc
@@ -115,7 +125,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
         except InvalidPinError as exc:
             raise AdminError("invalid_pin", "Enter exactly six digits or leave the PIN blank.") from exc
         except DuplicatePinError as exc:
-            raise AdminError("duplicate_pin", "This PIN already belongs to a saved guest.") from exc
+            raise _duplicate_error(exc) from exc
         except ValueError as exc:
             raise AdminError("invalid_guest", "Check guest details, validity and schedule.") from exc
         return {}

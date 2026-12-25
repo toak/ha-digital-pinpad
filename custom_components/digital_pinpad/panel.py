@@ -33,6 +33,7 @@ _WS_REGISTERED = f"{DOMAIN}_panel_ws_registered"
     vol.Optional("uses"): int,
     vol.Optional("enabled"): bool,
     vol.Optional("confirm"): bool,
+    vol.Optional("replace_pin"): bool,
     vol.Optional("paused"): bool,
     vol.Optional("starts"): str,
     vol.Optional("greet"): bool,

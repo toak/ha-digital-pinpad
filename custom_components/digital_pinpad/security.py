@@ -127,7 +127,11 @@ class InvalidPinError(ValueError):
     """A chosen PIN is not exactly six digits."""
 
 class DuplicatePinError(ValueError):
-    """An active guest already uses the chosen PIN."""
+    """A saved guest already uses the chosen PIN."""
+
+    def __init__(self, guest_id=None):
+        super().__init__("PIN already assigned")
+        self.guest_id = guest_id
 
 def random_pin() -> str:
     return f"{secrets.randbelow(10**PIN_LENGTH):0{PIN_LENGTH}d}"
@@ -152,10 +156,11 @@ def allocate_pin(requested_pin: str | None, salt: str, active_guests: list[dict]
     while True:
         pin = requested_pin if manual else random_pin()
         digest = digest_pin(pin, salt)
-        if match_pin(digest, active_guests) is None:
+        match = match_pin(digest, active_guests)
+        if match is None:
             return pin, digest
         if manual:
-            raise DuplicatePinError("PIN already used by an active grant")
+            raise DuplicatePinError(match.get("id"))
 
 def encrypt_display_pin(pin: str, key: str) -> str:
     """Retain a recoverable encrypted copy solely for the admin interface."""

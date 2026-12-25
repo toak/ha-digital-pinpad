@@ -329,7 +329,7 @@ class DigitalPinpad:
                 guest["digest"] = digest
                 guest["display_pin"] = encrypt_display_pin(pin, data["display_key"])
             self.invalidate_guest_sessions(guest_id)
-            self.append_log(data, "edited", guest["name"], guest_id=guest["id"])
+            self.append_log(data, "pin_replaced" if pin else "edited", guest["name"], guest_id=guest["id"])
             await self.write(data)
 
     async def set_guest_paused(self, guest_id, paused):

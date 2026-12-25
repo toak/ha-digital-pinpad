@@ -411,6 +411,8 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         if not shutil.which("node"):
             self.skipTest("node required for panel submission")
         messages=json.loads(subprocess.check_output(["node",str(Path(__file__).with_name("test_create_form.cjs"))]))
+        self.rt.openers += ("button.gate",)
+        self.rt.hass.config=SimpleNamespace(time_zone="Europe/Vienna")
         for msg in messages:
             result=await admin_operation(self.rt,msg,is_admin=True)
             saved=self.rt.store.async_save.await_args.args[0]["guests"][-1]
@@ -420,6 +422,9 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(saved["schedule"],msg.get("schedule"))
             if msg["name"]=="Anna":
                 self.assertEqual(result["pin"],"001234")
+                self.assertEqual(saved["openers"],list(self.rt.openers))
+                self.assertTrue(saved["notify_usage"])
+                original=saved["id"]
                 self.assertIsNone(saved["expires"])
                 self.assertIsNone(saved["remaining"])
             else:
@@ -428,4 +433,35 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(AdminError) as err:
             await admin_operation(self.rt,messages[0],is_admin=True)
         self.assertEqual(err.exception.code,"duplicate_pin")
+        self.assertIn(f"[{original}]",str(err.exception))
+        self.assertNotIn("001234",str(err.exception))
+        self.assertEqual(self.rt.store.async_save.await_count,2)
+        self.rt.hass.services.async_call.assert_not_awaited()
+
+    async def test_duplicate_and_edit_cannot_silently_replace_pin(self):
+        from copy import deepcopy
+        from custom_components.digital_pinpad.admin import admin_operation, AdminError
+        async def send(action, **fields):
+            return await admin_operation(self.rt,dict(action=action,**fields),is_admin=True)
+
+        await send("create",name="Owner",days=0,uses=0,pin="001234")
+        owner=deepcopy(self.rt.data["guests"][-1])
+        key=owner["id"]
+        await send("set_paused",guest_id=key,confirm=True,paused=True)
+        for action,fields,code in [
+            ("create",dict(name="Second",days=0,uses=0,pin="001234"),"duplicate_pin"),
+            ("edit",dict(guest_id=key,confirm=True,pin="543210"),"confirmation_required"),
+        ]:
+            before=deepcopy(self.rt.data)
+            with self.assertRaises(AdminError) as err:
+                await send(action,**fields)
+            self.assertEqual(err.exception.code,code)
+            self.assertEqual(self.rt.data,before)
+        await send("edit",guest_id=key,confirm=True,uses=0,name="Renamed")
+        self.assertEqual((await send("reveal",guest_id=key))["pin"],"001234")
+        self.assertEqual(self.rt.data["guests"][-1]["digest"],owner["digest"])
+        await send("edit",guest_id=key,confirm=True,replace_pin=True,pin="543210")
+        self.assertEqual((await send("reveal",guest_id=key))["pin"],"543210")
+        self.assertEqual(self.rt.data["log"][-1]["action"],"pin_replaced")
+        self.assertNotIn("543210",repr(self.rt.data["log"]))
         self.rt.hass.services.async_call.assert_not_awaited()

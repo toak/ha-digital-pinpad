@@ -45,6 +45,8 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   panel._action("hide");assert.ok(!html().includes("012345"));
   assert.equal(panel._invitation(guest),"");
   panel._action("edit","id");
+  assert.ok(html().includes('name="replace_pin"'));
+  assert.ok(html().includes('autocomplete="new-password" required disabled'));
   assert.ok(html().includes('name="starts"'));
   assert.ok(html().includes('name="notify_usage"'));
   assert.ok(html().includes('name="greet"'));

@@ -199,7 +199,7 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional("pin", default=""): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Required("days", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_VALIDITY_DAYS)),
-                vol.Required("uses", default=20): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
+                vol.Required("uses", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
             })
         if user_input is not None:
             # Retain form fields except PINs after validation errors.

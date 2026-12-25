@@ -78,8 +78,10 @@
     label { display:grid;gap:6px;font-size:13px;font-weight:550; }
     input, select { min-width:0;width:100%;border:1px solid var(--line);border-radius:9px;padding:11px 12px;min-height:43px;
       font:inherit;font-size:14px;background:var(--card);color:var(--primary-text-color,#20252a); }
+    form label, fieldset {min-width:0;}
+    input[type=time],input[type=datetime-local] {max-width:100%;appearance:none;}
     input::placeholder { color:var(--muted); }
-    .two { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+    .two { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
     .full { width:100%; }
     .qr { background:#fff;border-radius:10px;padding:5px;width:min(100%,210px);height:auto;display:block;margin:4px auto 16px; }
     .url { font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere;text-align:center;margin-bottom:15px;color:var(--muted); }
@@ -113,7 +115,7 @@
       .actions{padding-left:51px;justify-content:flex-start;flex-wrap:wrap;} .event{gap:7px;} .event time{max-width:100px;}
       .title-note{display:none;} .header-refresh-label{display:none;} .section-title{flex-wrap:wrap;} }
   `;
-  const de = {"Re-enter your six-digit PIN":"Sechsstellige PIN erneut eingeben", "Enter both schedule times.":"Gib beide Uhrzeiten für das Zeitfenster ein.", "Never expires": "Kein Ablauf", "Not configured": "Nicht konfiguriert", "Guest access": "Gästezugang", "Manage access PINs and share your guest keypad.": "Zugangs-PINs verwalten und den Gästezugang teilen.", "Active PINs": "Aktive PINs", "PIN access": "PIN-Zugang", "Enabled": "Aktiviert", "Disabled": "Deaktiviert", "Doorbell remains available": "Klingel bleibt verfügbar", "New PIN": "Neuer PIN", "Copy": "Kopieren", "Hide": "Ausblenden", "Guest PINs": "Gast-PINs", "Assign openers, reveal or revoke access codes.": "Öffner zuweisen, PINs anzeigen oder widerrufen.", "Revoke all": "Alle widerrufen", "No active PINs. Create a PIN to grant access.": "Keine gespeicherten PINs. Erstelle einen PIN für den Zugang.", "Recent activity": "Letzte Aktivitäten", "No activity yet.": "Noch keine Aktivitäten.", "Create a PIN": "PIN erstellen", "Guest name": "Gastname", "e.g. Family": "z. B. Familie", "Allowed openers": "Erlaubte Öffner", "Six-digit PIN": "Sechsstelliger PIN", "Leave blank to generate": "Leer lassen für zufälligen PIN", "Validity (days)": "Gültigkeit (Tage)", "0 = no expiry": "0 = kein Ablauf", "Max. openings": "Max. Öffnungen", "Shared across all selected openers; 0 = unlimited": "Für alle ausgewählten Öffner; 0 = unbegrenzt", "Create PIN": "PIN erstellen", "Guest QR code": "Gast-QR-Code", "QR code for the guest keypad": "QR-Code für den Gästezugang", "Print": "Drucken", "Open": "Öffnen", "Guests must join your local Wi-Fi before scanning.": "Gäste müssen vor dem Scannen mit deinem WLAN verbunden sein.", "Opener names": "Öffnernamen und Zustände", "Names guests see after entering a PIN. Leave blank for the Home Assistant name.": "Anzeigenamen für Gäste. Leer lassen für den Home-Assistant-Namen.", "Save name": "Namen speichern", "Settings": "Einstellungen", "Change the configured openers, bell, Wi-Fi name or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.": "Ändere Öffner, Klingel, WLAN, Benachrichtigungen oder HTTPS-Zertifikat in den Integrationseinstellungen. Der Sidebar-Eintrag lässt sich im Profil ausblenden.", "Integration settings": "Integrationseinstellungen", "Refresh": "Aktualisieren", "Loading…": "Lädt …", "Management unavailable": "Verwaltung nicht verfügbar", "Administrator access required": "Administratorzugriff erforderlich", "Check the integration, then refresh.": "Prüfe die Integration und aktualisiere.", "Sign in to Home Assistant with an administrator account.": "Melde dich als Home-Assistant-Administrator an.", "Unlimited openings": "Unbegrenzte Öffnungen", "Opens": "Öffnet", "None": "Keine", "Save openers": "Öffner speichern", "Access blocked until an opener is assigned.": "Kein Zugang, bis ein Öffner zugewiesen wird.", "Removed openers cannot be activated.": "Entfernte Öffner können nicht ausgelöst werden.", "Reveal": "Anzeigen", "PIN for": "PIN für", "Copy PIN": "PIN kopieren", "Created before recoverable PIN storage": "Vor der Speicherung wiederherstellbarer PINs erstellt", "Not recoverable": "Nicht wiederherstellbar", "Revoke PIN for": "PIN widerrufen für", "Revoke PIN": "PIN widerrufen", "Paused": "Pausiert", "Expired / exhausted": "Abgelaufen / aufgebraucht", "Outside access time": "Außerhalb des Zeitfensters", "Active": "Aktiv", "Edit": "Bearbeiten", "Pause": "Pausieren", "Resume": "Fortsetzen", "Edit PIN": "PIN bearbeiten", "New PIN (optional)": "Neuer PIN (optional)", "Leave blank to keep existing PIN": "Leer lassen, um PIN beizubehalten", "New validity (days from now)": "Neue Gültigkeit (Tage ab jetzt)", "New remaining openings": "Neue verbleibende Öffnungen", "Blank = unchanged; 0 = unlimited": "Leer = unverändert; 0 = unbegrenzt", "Save changes": "Änderungen speichern", "Cancel": "Abbrechen", "Access schedule": "Zugangszeiten", "Restrict access to selected days and hours": "Zugang auf ausgewählte Tage und Uhrzeiten beschränken", "Mon": "Mo", "Tue": "Di", "Wed": "Mi", "Thu": "Do", "Fri": "Fr", "Sat": "Sa", "Sun": "So", "From": "Von", "Until": "Bis", "Same start/end = entire selected day; overnight ends the following day.": "Gleiche Start-/Endzeit = ganzer ausgewählter Tag; bei Nachtfenstern endet der Zugang am Folgetag.", "Time zone": "Zeitzone", "Status source (optional)": "Zustandsquelle (optional)", "Automatic (cover / lock) or no feedback": "Automatisch (Tor / Schloss) oder keine Rückmeldung", "Save status source": "Zustandsquelle speichern", "Status source saved.": "Zustandsquelle gespeichert.", "Clear saved attempt limits": "Gespeicherte Versuchslimits zurücksetzen", "Clear persistent attempt limits? The short HTTP limit can remain active.": "Gespeicherte Versuchslimits zurücksetzen? Die kurze HTTP-Begrenzung kann weiter aktiv sein.", "Attempt limits cleared.": "Versuchslimits zurückgesetzt.", "PIN updated.": "PIN aktualisiert.", "PIN paused.": "PIN pausiert.", "PIN resumed.": "PIN fortgesetzt.", "Openers updated.": "Öffner aktualisiert.", "Display name saved.": "Anzeigename gespeichert.", "Guest PIN created.": "Gast-PIN erstellt.", "Door access updated.": "Zugang aktualisiert.", "Guest access revoked.": "Gastzugang widerrufen.", "All guest PINs revoked.": "Alle Gast-PINs widerrufen.", "PIN will hide automatically after 30 seconds.": "PIN wird nach 30 Sekunden ausgeblendet.", "Select at least one opener.": "Mindestens einen Öffner auswählen.", "Select at least one weekday.": "Mindestens einen Wochentag auswählen.", "Copied to clipboard.": "In die Zwischenablage kopiert.", "Clipboard unavailable. Select and copy the displayed value manually.": "Zwischenablage nicht verfügbar. Kopiere den Wert manuell.", "Could not complete the request. Refresh and check Home Assistant logs.": "Anfrage fehlgeschlagen. Aktualisiere und prüfe das HA-Protokoll.", "The change was saved, but refreshing failed. Use Refresh.": "Gespeichert, aber Aktualisierung fehlgeschlagen. Bitte aktualisieren.", "Revoke every guest PIN? This cannot be undone.": "Alle Gast-PINs widerrufen? Dies kann nicht rückgängig gemacht werden.", "PIN created": "PIN erstellt", "Opener changed": "Öffner geändert", "PIN revoked": "PIN widerrufen", "All PINs revoked": "Alle PINs widerrufen", "PIN access enabled": "PIN-Zugang aktiviert", "PIN access disabled": "PIN-Zugang deaktiviert", "Opening requested": "Öffnung angefordert", "Opening dispatched": "Öffnungsbefehl gesendet", "Opening failed": "Öffnung fehlgeschlagen", "Invalid PIN": "Ungültiger PIN", "PIN edited": "PIN bearbeitet", "PIN paused": "PIN pausiert", "PIN resumed": "PIN fortgesetzt", "Abuse detected": "Missbrauch erkannt", "Attempt limits reset": "Versuchslimits zurückgesetzt", "Unknown or inactive PIN": "Unbekannter oder inaktiver PIN", "Repeated rejected PINs": "Wiederholte abgelehnte PINs", "Admin": "Administrator", "state_open": "Offen", "state_closed": "Geschlossen", "state_opening": "Öffnet gerade", "state_closing": "Schließt gerade", "state_locked": "Verriegelt", "state_unlocked": "Entriegelt", "state_locking": "Verriegelt gerade", "state_unlocking": "Entriegelt gerade", "state_jammed": "Blockiert", "state_unknown": "Unbekannt", "state_unavailable": "Nicht verfügbar", "state_not_configured": "Keine Zustandsrückmeldung"};
+  const de = {"Replace existing PIN":"Bestehende PIN ersetzen","Replace the existing PIN for":"Bestehende PIN ersetzen für","PIN replaced":"PIN ersetzt", "Re-enter your six-digit PIN":"Sechsstellige PIN erneut eingeben", "Enter both schedule times.":"Gib beide Uhrzeiten für das Zeitfenster ein.", "Never expires": "Kein Ablauf", "Not configured": "Nicht konfiguriert", "Guest access": "Gästezugang", "Manage access PINs and share your guest keypad.": "Zugangs-PINs verwalten und den Gästezugang teilen.", "Active PINs": "Aktive PINs", "PIN access": "PIN-Zugang", "Enabled": "Aktiviert", "Disabled": "Deaktiviert", "Doorbell remains available": "Klingel bleibt verfügbar", "New PIN": "Neuer PIN", "Copy": "Kopieren", "Hide": "Ausblenden", "Guest PINs": "Gast-PINs", "Assign openers, reveal or revoke access codes.": "Öffner zuweisen, PINs anzeigen oder widerrufen.", "Revoke all": "Alle widerrufen", "No active PINs. Create a PIN to grant access.": "Keine gespeicherten PINs. Erstelle einen PIN für den Zugang.", "Recent activity": "Letzte Aktivitäten", "No activity yet.": "Noch keine Aktivitäten.", "Create a PIN": "PIN erstellen", "Guest name": "Gastname", "e.g. Family": "z. B. Familie", "Allowed openers": "Erlaubte Öffner", "Six-digit PIN": "Sechsstelliger PIN", "Leave blank to generate": "Leer lassen für zufälligen PIN", "Validity (days)": "Gültigkeit (Tage)", "0 = no expiry": "0 = kein Ablauf", "Max. openings": "Max. Öffnungen", "Shared across all selected openers; 0 = unlimited": "Für alle ausgewählten Öffner; 0 = unbegrenzt", "Create PIN": "PIN erstellen", "Guest QR code": "Gast-QR-Code", "QR code for the guest keypad": "QR-Code für den Gästezugang", "Print": "Drucken", "Open": "Öffnen", "Guests must join your local Wi-Fi before scanning.": "Gäste müssen vor dem Scannen mit deinem WLAN verbunden sein.", "Opener names": "Öffnernamen und Zustände", "Names guests see after entering a PIN. Leave blank for the Home Assistant name.": "Anzeigenamen für Gäste. Leer lassen für den Home-Assistant-Namen.", "Save name": "Namen speichern", "Settings": "Einstellungen", "Change the configured openers, bell, Wi-Fi name or HTTPS certificate in the integration settings. Hide the sidebar shortcut in your Home Assistant profile.": "Ändere Öffner, Klingel, WLAN, Benachrichtigungen oder HTTPS-Zertifikat in den Integrationseinstellungen. Der Sidebar-Eintrag lässt sich im Profil ausblenden.", "Integration settings": "Integrationseinstellungen", "Refresh": "Aktualisieren", "Loading…": "Lädt …", "Management unavailable": "Verwaltung nicht verfügbar", "Administrator access required": "Administratorzugriff erforderlich", "Check the integration, then refresh.": "Prüfe die Integration und aktualisiere.", "Sign in to Home Assistant with an administrator account.": "Melde dich als Home-Assistant-Administrator an.", "Unlimited openings": "Unbegrenzte Öffnungen", "Opens": "Öffnet", "None": "Keine", "Save openers": "Öffner speichern", "Access blocked until an opener is assigned.": "Kein Zugang, bis ein Öffner zugewiesen wird.", "Removed openers cannot be activated.": "Entfernte Öffner können nicht ausgelöst werden.", "Reveal": "Anzeigen", "PIN for": "PIN für", "Copy PIN": "PIN kopieren", "Created before recoverable PIN storage": "Vor der Speicherung wiederherstellbarer PINs erstellt", "Not recoverable": "Nicht wiederherstellbar", "Revoke PIN for": "PIN widerrufen für", "Revoke PIN": "PIN widerrufen", "Paused": "Pausiert", "Expired / exhausted": "Abgelaufen / aufgebraucht", "Outside access time": "Außerhalb des Zeitfensters", "Active": "Aktiv", "Edit": "Bearbeiten", "Pause": "Pausieren", "Resume": "Fortsetzen", "Edit PIN": "PIN bearbeiten", "New PIN (optional)": "Neuer PIN (optional)", "Leave blank to keep existing PIN": "Leer lassen, um PIN beizubehalten", "New validity (days from now)": "Neue Gültigkeit (Tage ab jetzt)", "New remaining openings": "Neue verbleibende Öffnungen", "Blank = unchanged; 0 = unlimited": "Leer = unverändert; 0 = unbegrenzt", "Save changes": "Änderungen speichern", "Cancel": "Abbrechen", "Access schedule": "Zugangszeiten", "Restrict access to selected days and hours": "Zugang auf ausgewählte Tage und Uhrzeiten beschränken", "Mon": "Mo", "Tue": "Di", "Wed": "Mi", "Thu": "Do", "Fri": "Fr", "Sat": "Sa", "Sun": "So", "From": "Von", "Until": "Bis", "Same start/end = entire selected day; overnight ends the following day.": "Gleiche Start-/Endzeit = ganzer ausgewählter Tag; bei Nachtfenstern endet der Zugang am Folgetag.", "Time zone": "Zeitzone", "Status source (optional)": "Zustandsquelle (optional)", "Automatic (cover / lock) or no feedback": "Automatisch (Tor / Schloss) oder keine Rückmeldung", "Save status source": "Zustandsquelle speichern", "Status source saved.": "Zustandsquelle gespeichert.", "Clear saved attempt limits": "Gespeicherte Versuchslimits zurücksetzen", "Clear persistent attempt limits? The short HTTP limit can remain active.": "Gespeicherte Versuchslimits zurücksetzen? Die kurze HTTP-Begrenzung kann weiter aktiv sein.", "Attempt limits cleared.": "Versuchslimits zurückgesetzt.", "PIN updated.": "PIN aktualisiert.", "PIN paused.": "PIN pausiert.", "PIN resumed.": "PIN fortgesetzt.", "Openers updated.": "Öffner aktualisiert.", "Display name saved.": "Anzeigename gespeichert.", "Guest PIN created.": "Gast-PIN erstellt.", "Door access updated.": "Zugang aktualisiert.", "Guest access revoked.": "Gastzugang widerrufen.", "All guest PINs revoked.": "Alle Gast-PINs widerrufen.", "PIN will hide automatically after 30 seconds.": "PIN wird nach 30 Sekunden ausgeblendet.", "Select at least one opener.": "Mindestens einen Öffner auswählen.", "Select at least one weekday.": "Mindestens einen Wochentag auswählen.", "Copied to clipboard.": "In die Zwischenablage kopiert.", "Clipboard unavailable. Select and copy the displayed value manually.": "Zwischenablage nicht verfügbar. Kopiere den Wert manuell.", "Could not complete the request. Refresh and check Home Assistant logs.": "Anfrage fehlgeschlagen. Aktualisiere und prüfe das HA-Protokoll.", "The change was saved, but refreshing failed. Use Refresh.": "Gespeichert, aber Aktualisierung fehlgeschlagen. Bitte aktualisieren.", "Revoke every guest PIN? This cannot be undone.": "Alle Gast-PINs widerrufen? Dies kann nicht rückgängig gemacht werden.", "PIN created": "PIN erstellt", "Opener changed": "Öffner geändert", "PIN revoked": "PIN widerrufen", "All PINs revoked": "Alle PINs widerrufen", "PIN access enabled": "PIN-Zugang aktiviert", "PIN access disabled": "PIN-Zugang deaktiviert", "Opening requested": "Öffnung angefordert", "Opening dispatched": "Öffnungsbefehl gesendet", "Opening failed": "Öffnung fehlgeschlagen", "Invalid PIN": "Ungültiger PIN", "PIN edited": "PIN bearbeitet", "PIN paused": "PIN pausiert", "PIN resumed": "PIN fortgesetzt", "Abuse detected": "Missbrauch erkannt", "Attempt limits reset": "Versuchslimits zurückgesetzt", "Unknown or inactive PIN": "Unbekannter oder inaktiver PIN", "Repeated rejected PINs": "Wiederholte abgelehnte PINs", "Admin": "Administrator", "state_open": "Offen", "state_closed": "Geschlossen", "state_opening": "Öffnet gerade", "state_closing": "Schließt gerade", "state_locked": "Verriegelt", "state_unlocked": "Entriegelt", "state_locking": "Verriegelt gerade", "state_unlocking": "Entriegelt gerade", "state_jammed": "Blockiert", "state_unknown": "Unbekannt", "state_unavailable": "Nicht verfügbar", "state_not_configured": "Keine Zustandsrückmeldung"};
   const enStates = {"state_open": "Open", "state_closed": "Closed", "state_opening": "Opening", "state_closing": "Closing", "state_locked": "Locked", "state_unlocked": "Unlocked", "state_locking": "Locking", "state_unlocking": "Unlocking", "state_jammed": "Jammed", "state_unknown": "Unknown", "state_unavailable": "Unavailable", "state_not_configured": "No status feedback"};
   Object.assign(de,{"All PINs": "Alle PINs", "All events": "Alle Ereignisse", "All openers": "Alle Öffner", "Valid from": "Gültig ab", "Valid until": "Gültig bis", "Scheduled": "Geplant", "Notify on PIN use": "Bei PIN-Nutzung benachrichtigen", "Greet guest by name": "Gast mit Namen begrüßen", "Your guest access": "Dein Gästezugang", "Connect to the local Wi-Fi.": "Verbinde dich mit dem lokalen WLAN.", "Remaining openings": "Verbleibende Öffnungen", "Copy the invitation including the PIN to the clipboard?": "Einladung einschließlich PIN in die Zwischenablage kopieren?", "Sharing unavailable.": "Teilen nicht möglich.", "Share": "Teilen", "Last use": "Letzte Nutzung", "Requests": "Anfragen", "Bell approval": "Klingelfreigabe", "Bell opening dispatched": "Öffnungsbefehl nach Klingeln gesendet", "Certificate expires": "Zertifikat gültig bis", "Check certificate and key": "Zertifikat und Schlüssel prüfen", "Create PIN": "PIN erstellen", "Print": "Drucken", "Open": "Öffnen", "Copy": "Kopieren", "Integration settings": "Integrationseinstellungen", "New validity (days from now)": "Neue Gültigkeit (Tage ab Beginn bzw. heute)", "New validity (days from start or now)": "Neue Gültigkeit (Tage ab Beginn bzw. heute)"});
   const events = {
@@ -121,13 +123,13 @@
     created:["account-plus-outline","PIN created"], opener_changed:["swap-horizontal","Opener changed"], revoked:["account-remove-outline","PIN revoked"],
     revoked_all:["account-multiple-remove-outline","All PINs revoked"], enabled:["lock-open-check-outline","PIN access enabled"],
     disabled:["lock-outline","PIN access disabled"], opening_requested:["door","Opening requested"],
-    opening_dispatched:["door-open","Opening dispatched"], opening_failed:["alert-circle-outline","Opening failed"], invalid_pin:["alert-circle-outline","Invalid PIN"], edited:["pencil-outline","PIN edited"], paused:["pause-circle-outline","PIN paused"], resumed:["play-circle-outline","PIN resumed"], abuse_detected:["shield-alert-outline","Abuse detected"], limits_cleared:["shield-check-outline","Attempt limits reset"]
+    opening_dispatched:["door-open","Opening dispatched"], opening_failed:["alert-circle-outline","Opening failed"], invalid_pin:["alert-circle-outline","Invalid PIN"], pin_replaced:["key","PIN replaced"], edited:["pencil-outline","PIN edited"], paused:["pause-circle-outline","PIN paused"], resumed:["play-circle-outline","PIN resumed"], abuse_detected:["shield-alert-outline","Abuse detected"], limits_cleared:["shield-check-outline","Attempt limits reset"]
   };
   class DigitalPinpadPanel extends HTMLElement {
     constructor() {
       super(); this.attachShadow({mode:"open"}); this.data=null; this.busy=false;
       this.error=""; this.notice=""; this.secret=null; this.timer=null;
-      this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this.filters={};this._started=false; this._generation=0; this.editing=null;
+      this.draft={name:"",days:1,uses:0,openers:null,schedule:null}; this.filters={};this._started=false; this._generation=0; this.editing=null;
       this._onVisibility=()=>{ if (document.hidden) this._hideSecret(); };
     }
     connectedCallback() {
@@ -138,11 +140,11 @@
     disconnectedCallback() {
       document.removeEventListener("visibilitychange",this._onVisibility);
       clearTimeout(this.timer); this.secret=null; this.data=null; this._started=false;
-      this._generation++; this.busy=false; this.filters={};this.editing=null;this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this._render();
+      this._generation++; this.busy=false; this.filters={};this.editing=null;this.draft={name:"",days:1,uses:0,openers:null,schedule:null}; this._render();
     }
     set hass(value) {
       const wasAdmin=this._hass?.user?.is_admin; this._hass=value;
-      if (!value?.user?.is_admin) { this._generation++; this.data=null; this.secret=null; this.filters={};this.editing=null;this.draft={name:"",days:1,uses:20,openers:null,schedule:null}; this._started=false; this.busy=false; if(this.isConnected) this._render(); return; }
+      if (!value?.user?.is_admin) { this._generation++; this.data=null; this.secret=null; this.filters={};this.editing=null;this.draft={name:"",days:1,uses:0,openers:null,schedule:null}; this._started=false; this.busy=false; if(this.isConnected) this._render(); return; }
       if(wasAdmin===false) this._started=false;
       if(this.isConnected && !this._started) this._load();
       const menu=this.shadowRoot.querySelector("ha-menu-button");
@@ -158,12 +160,23 @@
       if(value===null) return this._t("Never expires");
       return new Date(value*1000).toLocaleString(this._hass?.locale?.language || undefined,{dateStyle:"medium",timeStyle:"short"});
     }
-    _safeError(error) { const known=["unauthorized","not_running","not_found","not_recoverable","invalid_guest","invalid_pin","duplicate_pin","invalid_opener","invalid_name","confirmation_required","invalid_setting","operation_failed"];
+    _safeError(error) {
+      const german=this._hass?.locale?.language?.toLowerCase().startsWith("de");
+      if(error?.code==="duplicate_pin"){
+        const id=error.message?.match(/\[([a-zA-Z0-9_-]+)\]$/)?.[1];
+        const guest=id&&this.data?.guests?.find(g=>g.id===id);
+        const owner=guest?" ("+guest.name+")":"";
+        return german
+          ?"Diese PIN ist bereits vergeben"+owner+". Wähle eine andere PIN oder bearbeite den vorhandenen Eintrag."
+          :"This PIN already belongs to a saved guest"+owner+". Choose a different PIN or edit the existing entry.";
+      }
+      if(error?.code==="invalid_format")return german?"Home Assistant hat das Formular abgelehnt. Panel neu laden und Version prüfen.":"Home Assistant rejected the form. Reload the panel and check its version.";
+      const known=["unauthorized","not_running","not_found","not_recoverable","invalid_guest","invalid_pin","invalid_opener","invalid_name","confirmation_required","invalid_setting","operation_failed"];
       if(this._hass?.locale?.language?.toLowerCase().startsWith("de")){
-        const errors={unauthorized:"Administratorzugriff erforderlich.",not_running:"Digital PIN Pad läuft nicht.",not_found:"Dieser PIN wurde nicht gefunden.",not_recoverable:"PIN kann nicht angezeigt werden.",invalid_guest:"Prüfe Name, Gültigkeit, Öffnungen und Zeitfenster.",invalid_pin:"Gib genau sechs Ziffern ein oder lasse das Feld leer.",duplicate_pin:"Dieser PIN ist bereits vergeben.",invalid_opener:"Wähle mindestens einen konfigurierten Öffner.",invalid_name:"Gib maximal 80 Zeichen ein.",confirmation_required:"Bestätige die Änderung.",invalid_setting:"Prüfe die Einstellung."};
+        const errors={unauthorized:"Administratorzugriff erforderlich.",not_running:"Digital PIN Pad läuft nicht.",not_found:"Dieser PIN wurde nicht gefunden.",not_recoverable:"PIN kann nicht angezeigt werden.",invalid_guest:"Prüfe Name, Gültigkeit, Öffnungen und Zeitfenster.",invalid_pin:"Gib genau sechs Ziffern ein oder lasse das Feld leer.",invalid_opener:"Wähle mindestens einen konfigurierten Öffner.",invalid_name:"Gib maximal 80 Zeichen ein.",confirmation_required:"Bestätige die Änderung.",invalid_setting:"Prüfe die Einstellung."};
         return errors[error?.code]||this._t("Could not complete the request. Refresh and check Home Assistant logs.");
       }
-      return known.includes(error?.code) ? error.message : this._t("Could not complete the request. Refresh and check Home Assistant logs."); }
+      return known.includes(error?.code) && error.message ? error.message : this._t("Could not complete the request. Refresh and check Home Assistant logs."); }
     async _load() {
       this._started=true;
       if(!this._hass?.user?.is_admin || this.busy) return;
@@ -174,22 +187,48 @@
     }
     async _mutate(action,fields,success) {
       if(this.busy) return;
-      const generation=++this._generation;this.busy=true;this.error="";this.notice="";this._hideSecret(false);this._render();
+      const generation=++this._generation;
+      const form=action==="create"&&!this.secret?this.shadowRoot.querySelector("#create-pin"):null;
+      this.busy=true;this.error="";this.notice="";this._hideSecret(false);
+      if(form){
+        // Keep the masked input in its original DOM node while awaiting HA.
+        form.inert=true;
+        const feedback=form.querySelector("[role=alert]");
+        feedback.hidden=false;
+        feedback.textContent=this._t("Loading…");
+      }else this._render();
       try {
         const response=await this._call(action,fields);
         if(!this.isConnected||generation!==this._generation) return;
         this.notice=this._t(success); this.editing=null;
-        if(action==="create"){this.draft={name:"",days:1,uses:20,openers:null,schedule:null};if(!document.hidden)this._showSecret(response.pin,null);}
+        if(action==="create"){this.draft={name:"",days:1,uses:0,openers:null,schedule:null};if(!document.hidden)this._showSecret(response.pin,null);}
         if(action==="reveal"){if(!document.hidden)this._showSecret(response.pin,fields.guest_id);}
         else {
           try {const data=await this._call("get");if(this.isConnected&&generation===this._generation)this.data=data;}
           catch(e){if(this.isConnected&&generation===this._generation){this.data=null;this.error=this._t("The change was saved, but refreshing failed. Use Refresh.");}}
         }
       } catch(e){if(this.isConnected&&generation===this._generation)this.error=this._safeError(e);}
-      finally {if(generation===this._generation){this.busy=false;this._render();if(action==="create")this._showCreateResult();}}
+      finally {
+        if(generation===this._generation){
+          this.busy=false;
+          if(form && this.error && !this.notice && form===this.shadowRoot.querySelector("#create-pin") && !document.hidden){
+            form.inert=false;
+            const feedback=form.querySelector("[role=alert]");
+            feedback.textContent=this.error;
+            feedback.scrollIntoView?.({block:"center"});
+          }else{
+            this._render();
+            if(action==="create")this._showCreateResult();
+          }
+        }
+      }
     }
     _showCreateResult() {
       const target=this.shadowRoot.querySelector(this.error||!this.secret?".notice":".secret");
+      if(this.error&&!this.notice){
+        const feedback=this.shadowRoot.querySelector("#create-pin [role=alert]");
+        if(feedback){feedback.hidden=false;feedback.textContent=this.error;}
+      }
       target?.scrollIntoView?.({block:"center"});
     }
     _showSecret(pin,id) {
@@ -293,7 +332,8 @@
       return `<form class="guest-edit" data-edit-guest="${esc(g.id)}">
         <h3>${t("Edit PIN")}</h3>
         <label>${t("Guest name")}<input name="name" value="${esc(g.name)}" required maxlength="60" ${disabled}></label>
-        <label>${t("New PIN (optional)")}<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="${t("Leave blank to keep existing PIN")}" ${disabled}></label>
+        <label class="opener-choice"><input type="checkbox" name="replace_pin" ${disabled}>${t("Replace existing PIN")}</label>
+        <label hidden data-replacement>${t("Six-digit PIN")}<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required disabled></label>
         <div class="two"><label>${t("New validity (days from start or now)")}<input name="days" type="number" min="0" max="${esc(this.data.max_days)}" step="1" ${disabled}><small>${t("Blank = unchanged; 0 = unlimited")}</small></label>
         <label>${t("New remaining openings")}<input name="uses" type="number" min="0" max="500" step="1" ${disabled}><small>${t("Blank = unchanged; 0 = unlimited")}</small></label></div>
         ${this._preferences(g,disabled)}${this._scheduleFields(g.schedule,disabled)}
@@ -338,7 +378,7 @@
           <section class="card section activity-section"><div class="section-title"><h2>${t("Recent activity")}</h2></div>${this._filters()}<div class="activity">
           ${d.activity.some(a=>this._matches(a))?d.activity.filter(a=>this._matches(a)).map(a=>{const [ic,label]=events[a.action]||["information-outline",a.action];return `<div class="event"><span class="event-mark ${["invalid_pin","abuse_detected"].includes(a.action)?"invalid":""}">${icon(ic)}</span><div class="event-text"><strong>${esc(t(label))}</strong><p class="muted">${esc(["invalid_pin","abuse_detected","limits_cleared"].includes(a.action)?t(a.name):a.name)}${a.opener?" · "+esc(this._openerName(a.opener)):a.openers?.length?" · "+esc(a.openers.map(o=>this._openerName(o)).join(", ")):""}</p></div><time>${esc(this._date(a.time))}</time></div>`;}).join(""):`<p class="muted">${t("No activity yet.")}</p>`}</div></section>
          </div><div class="column">
-          <section class="card section create-section"><div class="section-title"><h2>${t("Create a PIN")}</h2></div><form id="create-pin">
+          <section class="card section create-section"><div class="section-title"><h2>${t("Create a PIN")}</h2><small>v0.5.2</small></div><form id="create-pin">
           <label>${t("Guest name")}<input name="name" required maxlength="60" placeholder="${t("e.g. Family")}" value="${esc(this.draft.name)}" ${disabled}></label>
           <div><label>${t("Allowed openers")}</label><div class="opener-choices">${this._openerCheckboxes(this.draft.openers??[d.default_opener],disabled)}</div></div>
           <label>${t("Six-digit PIN")}<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" ${this.draft.manual?"required":""} placeholder="${this.draft.manual?t("Re-enter your six-digit PIN"):t("Leave blank to generate")}" ${disabled}></label>
@@ -368,12 +408,29 @@
       this.shadowRoot.querySelectorAll("[data-guest-openers]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._changeOpeners(form.dataset.guestOpeners,new FormData(form).getAll("openers"));}));
       this.shadowRoot.querySelectorAll("[data-alias-opener]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._mutate("set_opener_name",{opener:form.dataset.aliasOpener,name:new FormData(form).get("name")},"Display name saved.");}));
       this.shadowRoot.querySelectorAll("[data-status-opener]").forEach(form=>form.addEventListener("submit",e=>{e.preventDefault();this._mutate("set_state_source",{opener:form.dataset.statusOpener,state_source:new FormData(form).get("source")},"Status source saved.");}));
-      this.shadowRoot.querySelectorAll("[data-edit-guest]").forEach(form=>form.addEventListener("submit",e=>{
-        e.preventDefault();const v=new FormData(form);const fields={...this._prefs(v),guest_id:form.dataset.editGuest,name:v.get("name"),pin:v.get("pin"),confirm:true};
+      this.shadowRoot.querySelectorAll("[data-edit-guest]").forEach(form=>{
+        const toggle=form.querySelector("[name=replace_pin]");
+        const replacement=form.querySelector("[name=pin]");
+        toggle.addEventListener("change",()=>{
+          replacement.value="";
+          replacement.disabled=!toggle.checked;
+          form.querySelector("[data-replacement]").hidden=!toggle.checked;
+        });
+        form.addEventListener("submit",e=>{
+        e.preventDefault();
+        const v=new FormData(form);
+        const fields={...this._prefs(v),guest_id:form.dataset.editGuest,name:v.get("name"),confirm:true};
+        if(toggle.checked){
+          const guest=d.guests.find(g=>g.id===fields.guest_id);
+          if(!guest||!window.confirm(t("Replace the existing PIN for")+" "+guest.name+"?"))return;
+          fields.replace_pin=true;
+          fields.pin=v.get("pin");
+        }
         try{fields.schedule=this._readSchedule(v);}catch(err){this.error=err.message;this._render();return;}
         for(const key of ["days","uses"])if(v.get(key)!=="")fields[key]=Number(v.get(key));
         this._mutate("edit",fields,"PIN updated.");
-      }));
+        });
+      });
       this.shadowRoot.querySelectorAll("[data-filter]").forEach(el=>el.addEventListener("change",()=>{this.filters[el.dataset.filter]=el.value;this._render();}));
       const form=this.shadowRoot.querySelector("#create-pin");
       if(form) {
@@ -405,6 +462,8 @@
             alert.scrollIntoView?.({block:"nearest"});
             return;
           }
+          if(fields.schedule===null)delete fields.schedule;
+          if(!fields.starts)delete fields.starts;
           this._mutate("create",fields,"Guest PIN created.");});
       }
     }

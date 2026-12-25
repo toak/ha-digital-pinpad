@@ -22,13 +22,14 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
 (async()=>{
  const panel=new Panel();
  const state={enabled:true,url:"https://door.example.test:8787",timezone:"Europe/Vienna",max_days:30,
-   default_opener:"lock.front",openers:[{id:"lock.front",name:"Door"},{id:"cover.garage",name:"Garage"}],activity:[],guests:[]};
+   default_opener:"lock.front",openers:[{id:"lock.front",name:"Door"},{id:"cover.garage",name:"Garage"},{id:"button.gate",name:"Gate"}],activity:[],guests:[]};
  panel._hass={user:{is_admin:true},locale:{language:"de"},callWS:async msg=>{
    if(msg.action==="get")return state;
    submitted.push(msg);
    return {pin:msg.pin||"987654"};
  }};
  await panel._load();
+ assert.equal(panel.draft.uses,0);
  const original=current;
  current.fields=new URLSearchParams("name=Anna&pin=001234&days=0&uses=0");
  current.listeners.input();
@@ -46,22 +47,31 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
  current.fields=new URLSearchParams("name=Anna&pin=&days=0&uses=0&openers=lock.front");
  current.listeners.submit({preventDefault(){}});
  assert.equal(submitted.length,0,"Do not silently replace a lost manual PIN");
- for(const fields of ["name=Anna&pin=001234&days=0&uses=0&openers=lock.front&notify_usage=on&starts=",
+ for(const fields of ["name=Anna&pin=001234&days=0&uses=0&openers=lock.front&openers=cover.garage&openers=button.gate&notify_usage=on&starts=",
    "name=Max&pin=&days=7&uses=2&openers=lock.front&openers=cover.garage&restrict=on&weekday=1&start=08:00&end=15:00&greet=on&starts=2099-12-01T10:00"]){
    current.fields=new URLSearchParams(fields);
    current.listeners.input();
    current.listeners.submit({preventDefault(){}});
    await new Promise(resolve=>setImmediate(resolve));
    assert.ok(panel.secret, panel.error);
+   assert.equal(panel.draft.uses,0);
    panel._action("hide");
  }
  assert.equal(submitted.length,2);
  assert.deepEqual(scrolled,[".secret",".secret"]);
- panel._hass.callWS=async()=>{throw {code:"duplicate_pin"};};
+ assert.ok(!("schedule" in submitted[0])&&!("starts" in submitted[0]));
+ state.guests.push({id:"guest1",name:"Existing",paused:true});
+ panel._hass.callWS=async()=>{throw {code:"duplicate_pin",message:"This PIN already belongs to a saved guest. [guest1]"};};
+ const rejected=current;
  current.fields=new URLSearchParams("name=Anna&pin=001234&days=0&uses=0&openers=lock.front");
  current.listeners.submit({preventDefault(){}});
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(scrolled.at(-1),".notice");
+ assert.equal(current,rejected);
+ assert.equal(current.inert,false);
+ assert.equal(current.alert.hidden,false);
+ assert.match(current.alert.textContent,/Existing/);
+ assert.equal(current.fields.get("pin"),"001234");
+ assert.ok(!current.alert.textContent.includes("001234"));
  assert.match(panel.error,/bereits vergeben/);
  assert.ok(!panel.shadowRoot.innerHTML.includes("001234"));
  process.stdout.write(JSON.stringify(submitted));
