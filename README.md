@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.5.3** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.6.0** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -19,6 +19,15 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - Audit log of guest access commands and checked, rejected PINs, not physical door state. Optional automation events.
 - PIN access is enabled by default for new installations (no PINs exist until you create them). Existing on/off settings are retained. The bell is independent of the PIN access toggle.
 - Guest access works locally without geolocation or external frontend assets. Optional mobile push delivery can depend on external services.
+
+## Version 0.6.0
+
+- **PINs** lists guests with search and status filters. Sort by column on desktop. Tap a guest for details or use the three-dot menu for actions.
+- **Activity** filters access history by guest, opener and event.
+- **QR Code** previews, downloads, prints and shares the guest address without a PIN.
+- **Settings** manages PIN access, opener names and state sources. Open Security for rate limits and bulk revocation.
+- Create and edit forms open in centred desktop dialogs or full-screen mobile dialogs. Expand **Advanced options** for start time, schedule, notifications and greeting. Closing a changed form asks before discarding it.
+- This is an admin panel update. Existing PINs, storage, guest keypad and access rules are unchanged.
 
 ## Version 0.5.3
 
@@ -112,7 +121,7 @@ Each authorized opening request that consumes a PIN use triggers a background no
 
 In **Reconfigure**, keep your original door as the **Default opener** and select other entities in **Additional openers**. Each opener and the bell must be distinct. Supported opener actions are `button.press`, `lock.unlock`, `cover.open_cover` and `script.turn_on`. For a garage cover, Digital PIN Pad calls the explicit open action, never a toggle or close action. Choose a safe opening action and verify the door's normal safety protections. If your opener is a relay switch, use an existing tested momentary-opening script rather than leaving the switch energized.
 
-In the management panel, check one or more **Allowed openers** when creating a PIN. For existing PINs, change the checkboxes, select **Save openers**, and confirm. The PIN, expiry and remaining uses are retained. Under **Opener names and states**, set a custom display name for each configured entity (e.g. `Haustüre` or `Garage`); a blank name uses the Home Assistant entity name. You can also set names in the integration's Configure options.
+In the management panel, check one or more **Allowed openers** when creating a PIN. For existing PINs, select the guest, choose **Allowed openers**, change the checkboxes, select **Save openers**, and confirm. The PIN, expiry and remaining uses are retained. Under **Settings → Opener names**, set a custom display name for each configured entity (e.g. `Haustüre` or `Garage`); a blank name uses the Home Assistant entity name. You can also set names in the integration's Configure options.
 
 After entering a valid PIN, guests see buttons only for their permitted openers. They explicitly choose what to open. For up to 60 seconds, each assigned opener can be activated once before entering the PIN again. Every activation consumes one use from the PIN's shared limit, and the server rechecks current permissions and validity on every activation. The same QR code/URL works for all openers.
 
@@ -204,9 +213,9 @@ The panel communicates with Home Assistant's authenticated WebSocket API, which 
 ### Create and use a PIN
 
 Use the management panel (or the original options dialog if the panel does not load):
-1. **Create guest PIN**: choose a name and a personal six-digit PIN (including leading zeros), or leave the PIN blank for a random one. Avoid obvious codes. Select the assigned openers, duration and shared opening limit; 0 days means no expiry, and 0 openings means unlimited. Use both zeros for a PIN that remains valid until revoked. The PIN can be retrieved through the administrator interface. Previously created, hashed-only PINs cannot be retrieved. Active duplicate PINs are rejected.
-2. **Enable / disable door access**: check or change whether PIN access is enabled. New installations are enabled by default; no one can open the door before an administrator creates a valid PIN.
-3. **Show / download QR code**: the QR code for your configured HTTPS URL is displayed in Home Assistant. Open the printable page or download the PNG. The QR code is just the HTTPS address, never a secret PIN. The printable page is also available at `/qr`, with the image at `/qr.png`, on the local PIN pad server. Both routes use the same network, TLS and host restrictions as the PIN pad. No external QR service is contacted.
+1. **PINs → Create PIN**: choose a name and a personal six-digit PIN (including leading zeros), or leave the PIN blank for a random one. Avoid obvious codes. Select the assigned openers, duration and shared opening limit; 0 days means no expiry, and 0 openings means unlimited. Use both zeros for a PIN that remains valid until revoked. The PIN can be retrieved through the administrator interface. Previously created, hashed-only PINs cannot be retrieved. Active duplicate PINs are rejected.
+2. **Settings → PIN access**: check or change whether PIN access is enabled. New installations are enabled by default; no one can open the door before an administrator creates a valid PIN.
+3. **QR Code**: the QR code for your configured HTTPS URL is displayed in Home Assistant. Open the printable page or download the PNG. The QR code is just the HTTPS address, never a secret PIN. The printable page is also available at `/qr`, with the image at `/qr.png`, on the local PIN pad server. Both routes use the same network, TLS and host restrictions as the PIN pad. No external QR service is contacted.
 4. Print the QR code. Set the optional Wi-Fi name (SSID) in the integration's **Reconfigure** dialog to include it in the sign. The printable page has the heading “Digitales Pinpad”, instructions and a black cut-out frame with rounded corners (80 mm wide). Use your browser's print command, preferably at 100% scale with browser headers and footers disabled. The QR image remains unchanged and contains only the guest URL, not a Wi-Fi password. Guests first join the indicated Wi-Fi, then scan the door URL.
 5. The PIN is invalid after any configured expiry or exhaustion, when paused, outside its allowed schedule, or immediately when revoked. Doorbell remains available independently.
 
@@ -214,13 +223,13 @@ Use the eye icon to reveal a saved PIN (or **View saved guest PINs** in the opti
 
 ### Edit, pause and schedule PINs
 
-In the management panel select **Edit** beside a PIN. Change its name, PIN, validity in days, remaining openings, or access schedule. Leave new PIN/days/openings blank to preserve those fields; zero days/openings means unlimited. A new duration starts at the later of saving or the scheduled start. Existing PINs can be paused/resumed without changing the credential. Expired and exhausted entries remain visible and can be edited; up to 50 saved PINs fit in the list. Revoke entries that are no longer needed. Changing or pausing a PIN invalidates its outstanding sessions.
+In **PINs**, select a guest and choose **Edit**. Select **Replace existing PIN** to change the code. Change its name, PIN, validity in days, remaining openings, or access schedule. Leave new PIN/days/openings blank to preserve those fields; zero days/openings means unlimited. A new duration starts at the later of saving or the scheduled start. Existing PINs can be paused/resumed without changing the credential. Expired and exhausted entries remain visible and can be edited; up to 50 saved PINs fit in the list. Revoke entries that are no longer needed. Changing or pausing a PIN invalidates its outstanding sessions.
 
 An optional weekly schedule uses the Home Assistant timezone, Monday through Sunday. The beginning is inclusive and the end exclusive. An overnight interval belongs to its starting weekday (e.g. Monday 22:00–06:00 includes early Tuesday); identical start/end times allow the whole selected day. The server verifies the schedule both at PIN entry and before opening.
 
 ### Door, gate and garage feedback
 
-For a `cover` or `lock`, state is automatically read from the opener. Under **Opener names and states**, optionally choose another cover, lock or binary sensor to report state for a button or script. For a binary sensor, verify that `on` truly means open and `off` means closed. With no source, the page explicitly shows no status feedback rather than assuming an open door.
+For a `cover` or `lock`, state is automatically read from the opener. Under **Settings → Opener names**, optionally choose another cover, lock or binary sensor to report state for a button or script. For a binary sensor, verify that `on` truly means open and `off` means closed. With no source, the page explicitly shows no status feedback rather than assuming an open door.
 
 After PIN verification the guest sees only assigned openers and their states. While sending a command the page shows a progress message; it polls the reported HA state every two seconds (subject to network and device availability). A garage can show **Opening…**, then **Open**. A sent command does not mean the door is physically open. When PIN uses are exhausted, the used opener remains visible for up to 60 seconds after dispatch, with opening disabled. Pausing, revocation or expiry also ends this status access.
 

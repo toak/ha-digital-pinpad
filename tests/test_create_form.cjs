@@ -10,9 +10,9 @@ class Form {
 class HTMLElement {
   constructor(){this.isConnected=true;}
   attachShadow(){this.shadowRoot={
-    set innerHTML(html){this.html=html;current=new Form();},
+    set innerHTML(html){this.html=html;current=new Form();current.mounted=html.includes('id="create-pin"');},
     get innerHTML(){return this.html;},
-    querySelector:s=>s==="#create-pin"?current:[".notice",".secret"].includes(s)?{scrollIntoView:()=>scrolled.push(s)}:null,
+    querySelector:s=>s==="#create-pin"&&current?.mounted?current:[".notice",".secret"].includes(s)?{scrollIntoView:()=>scrolled.push(s)}:null,
     querySelectorAll:()=>[]
   };}
 }
@@ -30,6 +30,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
    return {pin:msg.pin||"987654"};
  }};
  await panel._load();
+ panel._action("new");
  assert.equal(panel.draft.uses,0);
  const original=current;
  current.fields=new URLSearchParams("guest_display_name=Anna&guest_access_code=001234&days=0&uses=0");
@@ -66,6 +67,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
  panel._hass.locale.language="en";
  for(const fields of ["guest_display_name=Anna&guest_access_code=001234&days=0&uses=0&openers=lock.front&openers=cover.garage&openers=button.gate&notify_usage=on&starts=",
    "guest_display_name=Max&guest_access_code=&days=7&uses=2&openers=lock.front&openers=cover.garage&restrict=on&weekday=1&start=08:00&end=15:00&greet=on&starts=2099-12-01T10:00"]){
+   if(!panel.modal)panel._action("new");
    current.fields=new URLSearchParams(fields);
    current.listeners.input();
    current.listeners.submit({preventDefault(){}});
@@ -83,8 +85,9 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
  panel._hass.locale.language="de";
  assert.deepEqual(scrolled,[".secret",".secret"]);
  assert.ok(!("schedule" in submitted[0])&&!("starts" in submitted[0]));
- state.guests.push({id:"guest1",name:"Existing",paused:true});
+ state.guests.push({id:"guest1",name:"Existing",paused:true,openers:["lock.front"],expires:null});
  panel._hass.callWS=async()=>{throw {code:"duplicate_pin",message:"This PIN already belongs to a saved guest. [guest1]"};};
+ panel._action("new");
  const rejected=current;
  current.fields=new URLSearchParams("guest_display_name=Anna&guest_access_code=001234&days=0&uses=0&openers=lock.front");
  current.listeners.submit({preventDefault(){}});
