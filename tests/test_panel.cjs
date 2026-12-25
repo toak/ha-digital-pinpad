@@ -26,6 +26,7 @@ const { chromium }=require("playwright");
       window.mockHass={user:{is_admin:true},locale:{language:"en"},callWS:async(msg)=>{
         calls.push(msg);
         if(msg.action==="get")return structuredClone(data);
+        if(msg.action==="share")return {...data.guests.find(g=>g.id===msg.guest_id),pin:"012345"};
         if(msg.action==="reveal")return {pin:"012345"};
         if(msg.action==="create"){data.guests.push({id:"4",name:msg.name,expires:null,remaining:null,recoverable:true,openers:msg.openers,opener_configured:true});return {guest_id:"4",pin:msg.pin||"654321"};}
         if(msg.action==="set_openers"){const g=data.guests.find(g=>g.id===msg.guest_id);g.openers=msg.openers;g.opener_configured=true;}
@@ -79,6 +80,11 @@ async function exercisePanel(){
   check(q(".row-main").dataset.id==="2","descending name");
   act("details","1");
   fit("detail");
+  const shared=[];
+  Object.defineProperty(navigator,"share",{configurable:true,value:async({text})=>shared.push(text)});
+  Object.defineProperty(navigator,"canShare",{configurable:true,value:()=>true});
+  act("share","1");await settle();
+  check(shared.length===1&&shared[0].includes("012345")&&!root.innerHTML.includes("012345"),"masked sharing");
   act("reveal","1");await settle();
   check(q(".pin").textContent==="012345","revealed");
   act("hide","1");check(!root.innerHTML.includes("012345"),"hidden");

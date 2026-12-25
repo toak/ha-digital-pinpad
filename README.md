@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.6.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.6.3** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -19,6 +19,12 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - Audit log of guest access commands and checked, rejected PINs, not physical door state. Optional automation events.
 - PIN access is enabled by default for new installations (no PINs exist until you create them). Existing on/off settings are retained. The bell is independent of the PIN access toggle.
 - Guest access works locally without geolocation or external frontend assets. Optional mobile push delivery can depend on external services.
+
+## Version 0.6.3
+
+- Tap **Share** in guest details without revealing the PIN. The system sheet and outgoing invitation include the PIN. Choose the recipient carefully.
+- Native sharing requires Web Share in the Companion App web view and a secure Home Assistant connection. If prompted, tap Share again within 15 seconds. Masked sharing never automatically copies or displays the PIN in the panel.
+- If Web Share is unavailable, the masked PIN stays hidden. To use the manual selection menu, explicitly reveal it and then tap Share.
 
 ## Version 0.6.2
 

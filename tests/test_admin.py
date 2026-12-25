@@ -33,7 +33,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         return await admin_operation(self.runtime, {"action": action, **kwargs}, is_admin=True)
 
     async def test_non_admin_cannot_read_or_mutate(self):
-        for action in ("get", "create", "reveal", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name", "edit", "set_paused", "set_state_source", "clear_limits"):
+        for action in ("get", "create", "reveal", "share", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name", "edit", "set_paused", "set_state_source", "clear_limits"):
             with self.assertRaises(AdminError) as error:
                 await admin_operation(self.runtime, {"action": action}, is_admin=False)
             self.assertEqual(error.exception.code, "unauthorized")
@@ -51,6 +51,21 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["guests"][1]["recoverable"])
         for secret in ("display_key", "display_pin", "digest", "salt", "012345", "DO NOT RETURN", "SECRET"):
             self.assertNotIn(secret, str(result))
+
+    async def test_masked_share_checks_current_grant(self):
+        result = await self.call("share", guest_id="active")
+        self.assertEqual(result["id"], "active")
+        self.assertEqual(result["pin"], "012345")
+        self.assertEqual(result["openers"], ["lock.front"])
+        self.assertNotIn("digest", result)
+        for key in ("expired", "legacy", "unknown"):
+            with self.assertRaises(AdminError):
+                await self.call("share", guest_id=key)
+        guest = self.runtime.data["guests"][0]
+        for change in ({"paused": True}, {"remaining": 0}, {"opener":"lock.removed"}):
+            self.runtime.data["guests"][0] = {**guest, **change}
+            with self.assertRaises(AdminError):
+                await self.call("share", guest_id="active")
 
     async def test_reveal_requires_saved_recoverable_pin(self):
         self.assertEqual(await self.call("reveal", guest_id="active"), {"pin": "012345"})

@@ -62,15 +62,28 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                     for item in reversed(data["log"][-200:])
                 ],
             }
-    if action == "reveal":
+    if action in ("reveal", "share"):
         async with runtime.lock:
             guest = next((g for g in runtime.data["guests"]
                           if g["id"] == message.get("guest_id")), None)
             if guest is None:
                 raise AdminError("not_found", "This PIN is no longer active.")
+            if action == "share" and (
+                guest.get("paused") or guest["remaining"] == 0
+                or (guest["expires"] is not None and guest["expires"] <= time.time())
+                or not resolve_guest_openers(guest, runtime.openers)
+            ):
+                raise AdminError("not_found", "This guest cannot be shared.")
             pin = decrypt_display_pin(guest, runtime.data.get("display_key"))
             if pin is None:
                 raise AdminError("not_recoverable", "This PIN cannot be displayed. Create a replacement if needed.")
+            if action == "share":
+                return {
+                    "id": guest["id"], "name": guest["name"], "pin": pin,
+                    "openers": list(resolve_guest_openers(guest, runtime.openers)),
+                    "starts": guest.get("starts"), "expires": guest["expires"],
+                    "remaining": guest["remaining"], "schedule": guest.get("schedule"),
+                }
             return {"pin": pin}
     if action == "create":
         name = message.get("name")
