@@ -176,35 +176,79 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             description_placeholders={"panel_path": "/" + PANEL_PATH})
 
     async def async_step_add_guest(self, user_input=None):
-        if self.runtime is None:
+        runtime = self.runtime
+        if runtime is None:
             return self.async_abort(reason="not_running")
         errors = {}
+        self._pending_guest = None
         if user_input is not None:
-            try:
-                self.pin = await self.runtime.create_guest(
-                    user_input["name"], user_input["days"], user_input["uses"], user_input.get("pin"), user_input.get("openers"))
-            except InvalidOpenerError:
+            name = user_input["guest_display_name"].strip()
+            selected = user_input["openers"]
+            if not name or len(name) > 60:
+                errors["guest_display_name"] = "invalid_guest"
+            elif not selected or not set(selected).issubset(runtime.openers):
                 errors["openers"] = "invalid_opener"
-            except InvalidPinError:
-                errors["pin"] = "invalid_pin"
-            except DuplicatePinError:
-                errors["pin"] = "duplicate_pin"
-            except ValueError:
-                errors["base"] = "invalid_guest"
             else:
-                return await self.async_step_show_pin()
+                # The review step collects the PIN. Never put it in the draft.
+                self._pending_guest = (name, user_input["days"], user_input["uses"], list(selected))
+                return await self.async_step_confirm_guest()
         schema = vol.Schema({
-                vol.Required("name"): str,
-                vol.Required("openers", default=[self.runtime.openers[0]]): self._opener_selector(),
-                vol.Optional("pin", default=""): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
-                vol.Required("days", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_VALIDITY_DAYS)),
-                vol.Required("uses", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
-            })
+            vol.Required("guest_display_name"): str,
+            vol.Required("openers", default=[runtime.openers[0]]): self._opener_selector(),
+            vol.Required("days", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_VALIDITY_DAYS)),
+            vol.Required("uses", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
+        })
         if user_input is not None:
-            # Retain form fields except PINs after validation errors.
-            schema = self.add_suggested_values_to_schema(schema, {k: v for k, v in user_input.items() if k != "pin"})
+            schema = self.add_suggested_values_to_schema(schema, user_input)
         return self.async_show_form(step_id="add_guest", errors=errors, data_schema=schema)
+
+    async def async_step_confirm_guest(self, user_input=None):
+        runtime = self.runtime
+        if runtime is None:
+            return self.async_abort(reason="not_running")
+        if not getattr(self, "_pending_guest", None):
+            return await self.async_step_add_guest()
+        name, days, uses, selected = self._pending_guest
+        choices = {item["id"]: item["name"] for item in runtime.opener_choices()}
+        if not set(selected).issubset(choices):
+            return await self.async_step_add_guest()
+        errors = {}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["confirm"] = "confirm_opener"
+            else:
+                try:
+                    created = await runtime.create_guest(
+                        name, days, uses, user_input.get("guest_access_code"), selected)
+                except InvalidOpenerError:
+                    return await self.async_step_add_guest()
+                except InvalidPinError:
+                    errors["guest_access_code"] = "invalid_pin"
+                except DuplicatePinError:
+                    errors["guest_access_code"] = "duplicate_pin"
+                except ValueError:
+                    errors["base"] = "invalid_guest"
+                else:
+                    self.pin = created["pin"]
+                    self._pending_guest = None
+                    return await self.async_step_show_pin()
+
+        def label(value):
+            # Keep administrator-provided names inside Markdown code spans.
+            return " ".join(value.replace("`", "ʼ").split())
+
+        return self.async_show_form(
+            step_id="confirm_guest", errors=errors,
+            description_placeholders={
+                "guest": label(name),
+                "openers": ", ".join(label(choices[key]) for key in selected),
+            },
+            data_schema=vol.Schema({
+                vol.Optional("guest_access_code", default=""): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+                vol.Required("confirm", default=False): bool,
+            }),
+        )
 
     def _opener_selector(self, multiple=True):
         options = [{"value": item["id"], "label": item["name"]} for item in self.runtime.opener_choices()]

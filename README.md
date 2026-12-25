@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.5.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.5.3** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -19,6 +19,14 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - Audit log of guest access commands and checked, rejected PINs, not physical door state. Optional automation events.
 - PIN access is enabled by default for new installations (no PINs exist until you create them). Existing on/off settings are retained. The bell is independent of the PIN access toggle.
 - Guest access works locally without geolocation or external frontend assets. Optional mobile push delivery can depend on external services.
+
+## Version 0.5.3
+
+- Use **Share invitation** immediately after creating a PIN in the panel. Choose WhatsApp, Messenger or another installed share target. The invitation includes the PIN and access details. Check the recipient before sending. If native sharing is unavailable, copying requires confirmation.
+
+- Review the guest and selected openers before creating a PIN. Cancelling the panel prompt leaves the form intact.
+- Dedicated guest field names and browser hints discourage credential autofill. Browsers and password managers may ignore these hints.
+- In the Home Assistant options flow, enter the PIN on a separate confirmation screen.
 
 ## Version 0.5.2
 

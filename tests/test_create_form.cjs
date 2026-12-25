@@ -1,5 +1,6 @@
 /* Exercise the registered submit listener and pass the actual payload to Python. */
 const assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
+let accept=false,reviews=[];
 let Panel, current, submitted=[],scrolled=[];
 class Form {
   constructor(){this.listeners={};this.fields=new URLSearchParams();}
@@ -16,7 +17,7 @@ class HTMLElement {
   };}
 }
 const context={HTMLElement,customElements:{get:()=>null,define:(name,cls)=>Panel=cls},
-  document:{hidden:false},window:{},setTimeout:()=>1,clearTimeout:()=>{},
+  document:{hidden:false},window:{confirm:text=>{reviews.push(text);return accept;}},setTimeout:()=>1,clearTimeout:()=>{},
   FormData:class extends URLSearchParams{constructor(form){super(form.fields);}}};
 vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinpad/panel.js","utf8"),context);
 (async()=>{
@@ -31,12 +32,12 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
  await panel._load();
  assert.equal(panel.draft.uses,0);
  const original=current;
- current.fields=new URLSearchParams("name=Anna&pin=001234&days=0&uses=0");
+ current.fields=new URLSearchParams("guest_display_name=Anna&guest_access_code=001234&days=0&uses=0");
  current.listeners.input();
  current.listeners.submit({preventDefault(){}});
  assert.equal(current,original);
  assert.equal(current.alert.hidden,false);
- assert.equal(current.fields.get("pin"),"001234");
+ assert.equal(current.fields.get("guest_access_code"),"001234");
  current.fields.append("openers","lock.front");
  current.fields.append("restrict","on");
  current.listeners.submit({preventDefault(){}});
@@ -44,11 +45,27 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
  assert.equal(submitted.length,0);
  panel._render();
  assert.ok(!panel.shadowRoot.innerHTML.includes("001234"));
- current.fields=new URLSearchParams("name=Anna&pin=&days=0&uses=0&openers=lock.front");
+ current.fields=new URLSearchParams("guest_display_name=Anna&guest_access_code=&days=0&uses=0&openers=lock.front");
  current.listeners.submit({preventDefault(){}});
  assert.equal(submitted.length,0,"Do not silently replace a lost manual PIN");
- for(const fields of ["name=Anna&pin=001234&days=0&uses=0&openers=lock.front&openers=cover.garage&openers=button.gate&notify_usage=on&starts=",
-   "name=Max&pin=&days=7&uses=2&openers=lock.front&openers=cover.garage&restrict=on&weekday=1&start=08:00&end=15:00&greet=on&starts=2099-12-01T10:00"]){
+ assert.equal(reviews.length,0);
+ assert.match(panel.shadowRoot.innerHTML,/id="create-pin" autocomplete="off"/);
+ assert.match(panel.shadowRoot.innerHTML,/name="guest_display_name" autocomplete="off"/);
+ assert.match(panel.shadowRoot.innerHTML,/name="guest_access_code"[^>]+autocomplete="new-password"/);
+ const canceled=current;
+ current.fields=new URLSearchParams("guest_display_name=Judy&guest_access_code=001234&openers=lock.front&openers=button.gate&days=0&uses=0&name=Wrong&pin=123456");
+ current.listeners.submit({preventDefault(){}});
+ assert.equal(current,canceled);
+ assert.equal(submitted.length,0);
+ assert.equal(reviews.length,1);
+ assert.match(reviews[0],/Judy/);
+ assert.match(reviews[0],/Door, Gate/);
+ assert.doesNotMatch(reviews[0],/Garage|001234|123456|Wrong/);
+ assert.equal(current.fields.get("guest_access_code"),"001234");
+ accept=true;
+ panel._hass.locale.language="en";
+ for(const fields of ["guest_display_name=Anna&guest_access_code=001234&days=0&uses=0&openers=lock.front&openers=cover.garage&openers=button.gate&notify_usage=on&starts=",
+   "guest_display_name=Max&guest_access_code=&days=7&uses=2&openers=lock.front&openers=cover.garage&restrict=on&weekday=1&start=08:00&end=15:00&greet=on&starts=2099-12-01T10:00"]){
    current.fields=new URLSearchParams(fields);
    current.listeners.input();
    current.listeners.submit({preventDefault(){}});
@@ -58,19 +75,25 @@ vm.runInNewContext(fs.readFileSync(__dirname+"/../custom_components/digital_pinp
    panel._action("hide");
  }
  assert.equal(submitted.length,2);
+ assert.equal(reviews.length,3);
+ assert.match(reviews[1],/Door, Garage, Gate/);
+ assert.match(reviews[2],/Generated automatically/);
+ assert.equal(submitted[0].name,"Anna");
+ assert.equal(submitted[0].pin,"001234");
+ panel._hass.locale.language="de";
  assert.deepEqual(scrolled,[".secret",".secret"]);
  assert.ok(!("schedule" in submitted[0])&&!("starts" in submitted[0]));
  state.guests.push({id:"guest1",name:"Existing",paused:true});
  panel._hass.callWS=async()=>{throw {code:"duplicate_pin",message:"This PIN already belongs to a saved guest. [guest1]"};};
  const rejected=current;
- current.fields=new URLSearchParams("name=Anna&pin=001234&days=0&uses=0&openers=lock.front");
+ current.fields=new URLSearchParams("guest_display_name=Anna&guest_access_code=001234&days=0&uses=0&openers=lock.front");
  current.listeners.submit({preventDefault(){}});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(current,rejected);
  assert.equal(current.inert,false);
  assert.equal(current.alert.hidden,false);
  assert.match(current.alert.textContent,/Existing/);
- assert.equal(current.fields.get("pin"),"001234");
+ assert.equal(current.fields.get("guest_access_code"),"001234");
  assert.ok(!current.alert.textContent.includes("001234"));
  assert.match(panel.error,/bereits vergeben/);
  assert.ok(!panel.shadowRoot.innerHTML.includes("001234"));

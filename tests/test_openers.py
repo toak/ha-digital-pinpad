@@ -132,7 +132,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
             await self.rt.set_guest_openers("front",["button.bell"])
 
     async def test_create_and_bell(self):
-        self.assertEqual(await self.rt.create_guest("Extra",7,1,"000123",["cover.garage"]),"000123")
+        self.assertEqual((await self.rt.create_guest("Extra",7,1,"000123",["cover.garage"]))["pin"],"000123")
         self.assertEqual(self.rt.data["guests"][-1]["opener"],"cover.garage")
         with self.assertRaises(InvalidOpenerError):
             await self.rt.create_guest("Wrong",7,1,"000124",["button.bell"])
@@ -416,6 +416,7 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         for msg in messages:
             result=await admin_operation(self.rt,msg,is_admin=True)
             saved=self.rt.store.async_save.await_args.args[0]["guests"][-1]
+            self.assertEqual(saved["id"],result["guest_id"])
             self.assertEqual(saved["name"],msg["name"])
             self.assertEqual(saved["openers"],msg["openers"])
             self.assertEqual(saved["digest"],digest_pin(result["pin"],self.rt.data["salt"]))

@@ -113,18 +113,25 @@
       },
       "add_guest": {
         "title": "Create guest PIN",
-        "description": "Choose a six-digit PIN or leave it blank to generate a random PIN. Avoid easy-to-guess codes. Set validity and maximum openings to 0 for no respective limit.",
+        "description": "Choose the guest and openers. Enter the PIN and confirm on the next screen.",
         "data": {
-          "name": "Guest name",
+          "guest_display_name": "Guest name",
           "days": "Valid for (days; 0 = no expiry)",
           "uses": "Maximum openings (0 = unlimited)",
-          "pin": "Custom six-digit PIN (optional)",
           "openers": "Allowed openers"
+        }
+      },
+      "confirm_guest": {
+        "title": "Confirm guest PIN",
+        "description": "Guest · `{guest}`\n\nAllowed openers · `{openers}`\n\nEnter six digits or leave blank to generate a random PIN.",
+        "data": {
+          "guest_access_code": "Custom six-digit PIN (optional)",
+          "confirm": "Create a PIN for this guest and these openers"
         }
       },
       "show_pin": {
         "title": "PIN created",
-        "description": "Guest PIN: **{pin}**\n\nYou can view this PIN again in the administrator interface."
+        "description": "Guest PIN: **{pin}**\n\nYou can view this PIN again in the administrator interface.\n\nTo share, open [Digital PIN Pad](/digital-pinpad), reveal the PIN and choose Share."
       },
       "revoke_guest": {
         "title": "Active PINs",

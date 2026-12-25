@@ -18,7 +18,7 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   panel._hass={user:{is_admin:true},callWS:async(msg)=>{calls.push(msg);
     if(msg.action==="get")return structuredClone(data);
     if(msg.action==="reveal")return {pin:"012345"};
-    if(msg.action==="create"){data.guests.push({id:"new",name:msg.name,expires:null,remaining:null,recoverable:true,openers:msg.openers,opener_configured:true});return {pin:"654321"};}
+    if(msg.action==="create"){data.guests.push({id:"new",name:msg.name,expires:null,remaining:null,recoverable:true,openers:msg.openers,opener_configured:true});return {pin:"654321",guest_id:"new"};}
     if(msg.action==="set_openers"){const g=data.guests.find(g=>g.id===msg.guest_id);g.openers=msg.openers;g.opener_configured=true;}
     if(msg.action==="set_opener_name"){const o=data.openers.find(o=>o.id===msg.opener);o.name=msg.name;o.alias=msg.name;}
         if(msg.action==="set_enabled")data.enabled=msg.enabled;
@@ -63,7 +63,18 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   await panel._action("toggle");assert.equal(panel.data.enabled,false);
   await panel._mutate("create",{name:"Guest",days:7,uses:0,pin:"654321",openers:["cover.garage"]},"Created");
   assert.ok(html().includes("654321"));assert.equal(panel.data.guests.length,2); assert.equal(panel.data.guests[1].openers[0],"cover.garage");
+  assert.ok(html().includes('data-action="share" data-id="new"'));
+  const shares=[];
+  ctx.navigator={share:async ({text})=>shares.push(text)};
+  await panel._action("share","id");
+  assert.equal(shares.length,0);
+  await panel._action("share","new");
+  assert.equal(shares.length,1);
+  assert.ok(shares[0].includes("654321")&&shares[0].includes("Garage")&&shares[0].includes(data.url));
+  assert.ok(!shares[0].includes("012345"));
   panel._action("hide");assert.ok(!html().includes("654321"));
+  await panel._action("share","new");
+  assert.equal(shares.length,1);
   await panel._mutate("set_opener_name",{opener:"lock.front",name:"Haustüre"},"Saved");assert.ok(html().includes("Haustüre"));
   await panel._action("revoke","new");assert.equal(panel.data.guests.length,1);
   await panel._action("revoke-all");assert.equal(panel.data.guests.length,0);

@@ -26,7 +26,7 @@ const { chromium }=require("playwright");
         calls.push(msg);
         if(msg.action==="get")return structuredClone(data);
         if(msg.action==="reveal")return {pin:"012345"};
-        if(msg.action==="create"){data.guests.push({id:"4",name:msg.name,expires:null,remaining:null,recoverable:true,openers:msg.openers,opener_configured:true});return {pin:msg.pin||"654321"};}
+        if(msg.action==="create"){data.guests.push({id:"4",name:msg.name,expires:null,remaining:null,recoverable:true,openers:msg.openers,opener_configured:true});return {guest_id:"4",pin:msg.pin||"654321"};}
         if(msg.action==="set_openers"){const g=data.guests.find(g=>g.id===msg.guest_id);g.openers=msg.openers;g.opener_configured=true;}
         if(msg.action==="revoke")data.guests=data.guests.filter(g=>g.id!==msg.guest_id);
         if(msg.action==="revoke_all")data.guests=[];

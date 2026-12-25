@@ -113,18 +113,25 @@
       },
       "add_guest": {
         "title": "Gast-PIN erstellen",
-        "description": "Wähle einen sechsstelligen PIN oder lasse das Feld leer, um einen zufälligen PIN zu erzeugen. Verwende keine leicht zu erratenden Codes. Setze Tage und maximale Öffnungen auf 0, wenn du jeweils kein Limit möchtest.",
+        "description": "Gast und Öffner auswählen. Im nächsten Schritt die PIN festlegen und bestätigen.",
         "data": {
-          "name": "Name des Gastes",
+          "guest_display_name": "Name des Gastes",
           "days": "Gültig für (Tage; 0 = unbegrenzt)",
           "uses": "Maximale Türöffnungen (0 = unbegrenzt)",
-          "pin": "Eigener sechsstelliger PIN (optional)",
           "openers": "Erlaubte Öffner"
+        }
+      },
+      "confirm_guest": {
+        "title": "Gäste-PIN bestätigen",
+        "description": "Gast · `{guest}`\n\nÖffner · `{openers}`\n\nSechsstellige PIN eingeben oder für eine zufällige PIN leer lassen.",
+        "data": {
+          "guest_access_code": "Eigener sechsstelliger PIN (optional)",
+          "confirm": "PIN für diesen Gast und diese Öffner erstellen"
         }
       },
       "show_pin": {
         "title": "PIN erstellt",
-        "description": "Gast-PIN: **{pin}**\n\nDu kannst diesen PIN später in der Administrationsoberfläche anzeigen."
+        "description": "Gast-PIN: **{pin}**\n\nDu kannst diesen PIN später in der Administrationsoberfläche anzeigen.\n\nTo share, open [Digital PIN Pad](/digital-pinpad), reveal the PIN and choose Share."
       },
       "revoke_guest": {
         "title": "Aktive Gast-PINs",

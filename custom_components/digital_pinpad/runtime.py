@@ -277,7 +277,7 @@ class DigitalPinpad:
             data["guests"].append(guest)
             self.append_log(data, "created", guest["name"], openers=targets, guest_id=guest["id"])
             await self.write(data)
-            return pin
+            return {"pin": pin, "guest_id": guest["id"]}
 
     async def set_guest_openers(self, guest_id, openers):
         async with self.lock:

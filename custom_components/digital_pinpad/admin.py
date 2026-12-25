@@ -87,11 +87,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
             targets = validate_assignment(message.get("openers", [message["opener"]] if "opener" in message else [runtime.openers[0]]), runtime.openers)
             schedule = validate_schedule(message.get("schedule"))
             options = {k:message[k] for k in ("starts","notify_usage","greet") if k in message}
-            if options:
-                return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets), schedule, **options)}
-            if "schedule" in message:
-                return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets), schedule)}
-            return {"pin": await runtime.create_guest(name, days, uses, pin, list(targets))}
+            return await runtime.create_guest(name, days, uses, pin, list(targets), schedule, **options)
         except InvalidOpenerError as exc:
             raise AdminError("invalid_opener", "Select one or more configured openers.") from exc
         except InvalidPinError as exc:

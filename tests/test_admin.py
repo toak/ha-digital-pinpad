@@ -26,7 +26,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
                 {"id": "expired", "name": "Expired", "expires": time.time()-2, "remaining": 3,
                  "digest": "SECRET", "display_pin": encrypt_display_pin("987654", key)},
             ], "log": [{"time": 42, "action": "created", "name": "Family", "pin": "DO NOT RETURN"}]},
-            create_guest=AsyncMock(return_value="012345"), revoke=AsyncMock(),
+            create_guest=AsyncMock(return_value={"pin":"012345","guest_id":"new"}), revoke=AsyncMock(),
             revoke_all=AsyncMock(), set_enabled=AsyncMock(), set_guest_openers=AsyncMock(), set_opener_name=AsyncMock())
 
     async def call(self, action, **kwargs):
@@ -61,8 +61,8 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(error.exception.code, code)
 
     async def test_create_and_mutate(self):
-        self.assertEqual(await self.call("create", name="New", days=7, uses=0, pin="012345"), {"pin": "012345"})
-        self.runtime.create_guest.assert_awaited_once_with("New", 7, 0, "012345", ["lock.front"])
+        self.assertEqual(await self.call("create", name="New", days=7, uses=0, pin="012345"), {"pin": "012345","guest_id":"new"})
+        self.runtime.create_guest.assert_awaited_once_with("New", 7, 0, "012345", ["lock.front"], None)
         for limits in ({"days": 31, "uses": 1}, {"days": True, "uses": 1}, {"days": 1, "uses": -1}):
             with self.assertRaises(AdminError):
                 await self.call("create", name="New", **limits)
@@ -86,7 +86,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(state["guests"][0]["opener_configured"])
         self.assertEqual(state["guests"][0]["openers"], ["lock.removed"])
         await self.call("create", name="Garage guest", days=7, uses=0, pin="012345", openers=["cover.garage"])
-        self.runtime.create_guest.assert_awaited_once_with("Garage guest", 7, 0, "012345", ["cover.garage"])
+        self.runtime.create_guest.assert_awaited_once_with("Garage guest", 7, 0, "012345", ["cover.garage"], None)
         with self.assertRaises(AdminError):
             await self.call("create", name="Bad target", days=7, uses=0, openers=["button.bell"])
         for kwargs in ({"guest_id":"active", "openers":["cover.garage"], "confirm":False},
@@ -105,7 +105,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_admin_sets_multiple_and_display_name(self):
         await self.call("create",name="Both",days=0,uses=2,openers=["lock.front","cover.garage"])
-        self.runtime.create_guest.assert_awaited_once_with("Both",0,2,"",["lock.front","cover.garage"])
+        self.runtime.create_guest.assert_awaited_once_with("Both",0,2,"",["lock.front","cover.garage"], None)
         await self.call("set_openers",guest_id="active",openers=["lock.front","cover.garage"],confirm=True)
         self.runtime.set_guest_openers.assert_awaited_once_with("active",["lock.front","cover.garage"])
         await self.call("set_opener_name",opener="lock.front",name="Haustüre")
