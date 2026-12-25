@@ -47,6 +47,11 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   const invitation=panel._invitation(guest);
   assert.ok(invitation.includes("Home") && invitation.includes("012345") && invitation.includes(data.url));
   assert.equal(panel._invitation({...guest,id:"different"}),"");
+  ctx.navigator={userAgent:"iPhone"};
+  ctx.window.isSecureContext=false;
+  await panel._action("share","id");
+  assert.ok(html().includes("over HTTPS")&&html().includes('class="manual-share"'));
+  assert.ok(html().includes("PIN · 012345"));
   panel._action("hide");assert.ok(!html().includes("012345"));
   assert.equal(panel._invitation(guest),"");
   panel._action("edit","id");
@@ -86,7 +91,14 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../custom_components/dig
   assert.equal(shares.length,1);
   assert.ok(shares[0].includes("654321")&&shares[0].includes("Garage")&&shares[0].includes(data.url));
   assert.ok(!shares[0].includes("012345"));
+  ctx.navigator={userAgent:"iPhone",share:async()=>{throw {name:"AbortError"}}};
+  await panel._action("share","new");
+  assert.ok(!html().includes('class="manual-share"'));
+  ctx.navigator.canShare=()=>false;
+  await panel._action("share","new");
+  assert.ok(html().includes('class="manual-share"')&&html().includes('mdi:export-variant'));
   panel._action("hide");assert.ok(!html().includes("654321"));
+  assert.ok(!html().includes('class="manual-share"'));
   await panel._action("share","new");
   assert.equal(shares.length,1);
   panel._action("tab","settings");

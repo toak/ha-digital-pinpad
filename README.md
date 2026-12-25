@@ -2,7 +2,7 @@
 
 Guest Wi-Fi access to a door opener and a doorbell, without an account or app for the guest. The custom integration runs a small separate **HTTPS server inside Home Assistant**, not a separate container or publicly registered Home Assistant route.
 
-> **Experimental 0.6.1** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
+> **Experimental 0.6.2** — physical access is security-sensitive. First test with harmless helper scripts, keep a physical key and ordinary doorbell as fallbacks. This experimental release has not been independently security-audited or tested on a live Home Assistant instance. Do not expose it to the Internet.
 
 ## Features
 - Includes a local keypad brand icon for Home Assistant 2026.3 and newer.
@@ -20,6 +20,11 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 - PIN access is enabled by default for new installations (no PINs exist until you create them). Existing on/off settings are retained. The bell is independent of the PIN access toggle.
 - Guest access works locally without geolocation or external frontend assets. Optional mobile push delivery can depend on external services.
 
+## Version 0.6.2
+
+- **Share** requests the system share sheet. Use an HTTPS connection to the Home Assistant admin panel. An embedded browser may still lack Web Share.
+- If sharing is unavailable, the panel selects the invitation for the device's text menu. It disappears when the PIN is hidden. Cancelling native sharing never copies the invitation.
+
 ## Version 0.6.1
 
 - Use John as the guest name example in English and German.
@@ -35,7 +40,7 @@ Guest Wi-Fi access to a door opener and a doorbell, without an account or app fo
 
 ## Version 0.5.3
 
-- Use **Share invitation** immediately after creating a PIN in the panel. Choose WhatsApp, Messenger or another installed share target. The invitation includes the PIN and access details. Check the recipient before sending. If native sharing is unavailable, copying requires confirmation.
+- Use **Share invitation** immediately after creating a PIN in the panel. Choose WhatsApp, Messenger or another installed share target. The invitation includes the PIN and access details. Check the recipient before sending. If native sharing is unavailable, use the selection menu.
 
 - Review the guest and selected openers before creating a PIN. Cancelling the panel prompt leaves the form intact.
 - Dedicated guest field names and browser hints discourage credential autofill. Browsers and password managers may ignore these hints.
@@ -62,7 +67,7 @@ Back up Home Assistant before updating. Check the primary HTTPS name, certificat
 
 - In **Create a PIN** or **Edit**, choose an optional **Valid from** date and time in the HA time zone. Nonexistent or ambiguous DST times are rejected. A day is 24 hours. Changing only the start preserves an existing expiry. Set the duration too if the new start would be after the previous expiry.
 - **Notify on PIN use** defaults to on. Disabling it only suppresses that guest's ordinary usage alerts. **Greet guest by name** defaults to off. Enabling it reveals the guest label to anyone who enters that valid PIN.
-- Reveal a saved PIN with the eye icon and choose **Share**. Select WhatsApp or another recipient in the system share sheet. Without Web Share, confirm copying the invitation. It contains the PIN, local URL, optional SSID, assigned opener names, time and use limits. No Wi-Fi password is included. Check the recipient, chat history and clipboard sync before sharing. The integration never sends this message automatically.
+- Reveal a saved PIN with the eye icon and choose **Share**. Select WhatsApp or another recipient in the system share sheet. Without Web Share, use the selection menu on the invitation. It contains the PIN, local URL, optional SSID, assigned opener names, time and use limits. No Wi-Fi password is included. Check the recipient, chat history and clipboard sync before sharing. The integration never sends this message automatically.
 - Request counters and last-use times start with this update. They count admitted PIN requests, including commands that subsequently fail, not measured physical movement. Filter activity by PIN, opener and event. Earlier entries without a stable guest ID and rejected PINs cannot be reliably associated with a guest.
 
 ### Doorbell approvals and quiet hours
