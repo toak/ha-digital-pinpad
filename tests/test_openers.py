@@ -403,3 +403,29 @@ class RuntimeOpenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.rt.data["last_used"],self.rt.data["guests"][0]["last_used"])
         self.assertEqual(self.rt.data["log"][-1]["guest_id"],"front")
         self.assertNotIn("012345",repr(self.rt.data["log"]))
+
+    async def test_admin_create_form_to_storage(self):
+        import json, shutil, subprocess
+        from pathlib import Path
+        from custom_components.digital_pinpad.admin import admin_operation, AdminError
+        if not shutil.which("node"):
+            self.skipTest("node required for panel submission")
+        messages=json.loads(subprocess.check_output(["node",str(Path(__file__).with_name("test_create_form.cjs"))]))
+        for msg in messages:
+            result=await admin_operation(self.rt,msg,is_admin=True)
+            saved=self.rt.store.async_save.await_args.args[0]["guests"][-1]
+            self.assertEqual(saved["name"],msg["name"])
+            self.assertEqual(saved["openers"],msg["openers"])
+            self.assertEqual(saved["digest"],digest_pin(result["pin"],self.rt.data["salt"]))
+            self.assertEqual(saved["schedule"],msg.get("schedule"))
+            if msg["name"]=="Anna":
+                self.assertEqual(result["pin"],"001234")
+                self.assertIsNone(saved["expires"])
+                self.assertIsNone(saved["remaining"])
+            else:
+                self.assertEqual(saved["expires"]-saved["starts"],7*86400)
+                self.assertEqual(saved["remaining"],2)
+        with self.assertRaises(AdminError) as err:
+            await admin_operation(self.rt,messages[0],is_admin=True)
+        self.assertEqual(err.exception.code,"duplicate_pin")
+        self.rt.hass.services.async_call.assert_not_awaited()
