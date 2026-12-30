@@ -2,6 +2,7 @@
 from datetime import datetime, timezone, timedelta
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.helpers.event import async_track_time_interval
+from .assurance import report
 from .features import active_count
 from .const import DOMAIN
 
@@ -9,7 +10,7 @@ from .const import DOMAIN
 async def async_setup_entry(hass, entry, async_add_entities):
     rt = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([PinpadSensor(rt, key, title) for key, title in (
-        ("active_pins","Active PINs"), ("last_used","Last PIN use"),
+        ("security_status","Security status"), ("active_pins","Active PINs"), ("last_used","Last PIN use"),
         ("failed_count","Rejected PINs"), ("certificate_expiry","Certificate expiry"))])
 
 
@@ -38,6 +39,13 @@ class PinpadSensor(SensorEntity):
     def native_value(self):
         if self.key == "active_pins":
             return active_count(self.rt)
+        if self.key == "security_status":
+            status = report(self.rt)
+            if status["hold"]:
+                return "review_required"
+            if "Access review due" in status["warnings"]:
+                return "review_due"
+            return "attention" if status["warnings"] or any(g["flags"] for g in status["grants"]) else "clear"
         if self.key == "last_used":
             stamp = self.rt.data.get("last_used")
             return datetime.fromtimestamp(stamp, timezone.utc) if stamp else None

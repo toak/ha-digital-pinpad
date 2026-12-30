@@ -13,6 +13,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import ConfigEntryNotReady
 
+from . import assurance
 from .features import preferences, check_range
 from .doorbell import Doorbell
 from .certificates import Certificates
@@ -73,16 +74,16 @@ class DigitalPinpad:
             stage = "loading guest storage"
             self.data = await self.store.async_load()
             if self.data is None:
-                self.data = {"salt": secrets.token_hex(32), "enabled": True, "guests": [], "log": []}
-                await self.store.async_save(self.data)
+                self.data = assurance.initial_data()
             # Corrupt/unexpected stored data must not start a door service.
             if (not isinstance(self.data["enabled"], bool) or
                 len(bytes.fromhex(self.data["salt"])) != 32 or
                 not isinstance(self.data["guests"], list) or not isinstance(self.data["log"], list)):
                 raise ValueError("Invalid storage")
             # Also handle legacy storage restored after a config entry migration.
-            if bind_legacy_guests(self.data, self.openers[0]):
-                await self.store.async_save(self.data)
+            bind_legacy_guests(self.data, self.openers[0])
+            assurance.startup(self.data, cfg)
+            await self.write(self.data)
             stage = "loading TLS certificate and web files"
             assets = await self.hass.async_add_executor_job(read_assets)
             brand = await self.hass.async_add_executor_job(prepare_brand,cfg,self.hass.config.config_dir)
@@ -104,6 +105,7 @@ class DigitalPinpad:
             async def monitor(_now):
                 if not self.closed:
                     await self.tls.check(self.hass)
+                    await assurance.prune(self)
                     self.refresh()
             self.tls_timer = async_track_time_interval(self.hass, monitor, timedelta(minutes=15))
             await monitor(None)
@@ -145,6 +147,10 @@ class DigitalPinpad:
             pass
 
     async def write(self, data):
+        # Only invalidate pending review confirmations for changes to access or policy.
+        if (data is self.data or any(data.get(k) != self.data.get(k) for k in
+                ("guests", "enabled", "policy", "review_hold", "reviewed", "opener_names", "state_sources"))):
+            data["security_revision"] = data.get("security_revision", 0) + 1
         await self.store.async_save(data)
         self.data = data
         self.refresh()
@@ -157,6 +163,7 @@ class DigitalPinpad:
                 _LOGGER.warning("Digital PIN Pad entity refresh failed")
 
     def append_log(self, data, action, label, opener=None, openers=None, guest_id=None):
+        assurance.record(data, action, guest_id)
         item = {"time": time.time(), "action": action, "name": label}
         if guest_id:
             item["guest_id"] = guest_id
@@ -208,6 +215,7 @@ class DigitalPinpad:
                 sources[opener] = source
             else:
                 sources.pop(opener, None)
+            assurance.record(data, "source_changed")
             # Changing a status source must not disclose a new entity to old sessions.
             self.sessions.clear()
             await self.write(data)
@@ -228,6 +236,7 @@ class DigitalPinpad:
                 aliases[opener] = name.strip()
             else:
                 aliases.pop(opener, None)
+            assurance.record(data, "alias_changed")
             await self.write(data)
 
     def opener_names(self, guest):
@@ -245,9 +254,19 @@ class DigitalPinpad:
             self.sessions.clear()
             if getattr(self, "bell", None):
                 self.bell.clear()
+            if enabled and data.get("review_hold"):
+                raise ValueError("Access review required")
             data["enabled"] = bool(enabled)
             self.append_log(data, "enabled" if enabled else "disabled", "Admin")
             await self.write(data)
+
+    @staticmethod
+    def store_display(data, guest, pin):
+        guest.pop("display_pin", None)
+        if assurance.policy(data)["recoverable"]:
+            if "display_key" not in data:
+                data["display_key"] = Fernet.generate_key().decode("ascii")
+            guest["display_pin"] = encrypt_display_pin(pin, data["display_key"])
 
     async def create_guest(self, name, days, uses, requested_pin=None, openers=None, schedule=None, **options):
         if not name.strip():
@@ -267,11 +286,10 @@ class DigitalPinpad:
                 allocate_pin, requested_pin, data["salt"], data["guests"])
             # Keep the existing scrypt hash as the authoritative login credential.
             # The separate encrypted copy is only used by administrator UI.
-            if "display_key" not in data:
-                data["display_key"] = Fernet.generate_key().decode("ascii")
             guest = {"id": secrets.token_hex(12), "name": name.strip()[:60],
                      "digest": digest, "expires": expires, "remaining": remaining, "paused": False, "schedule": schedule,
-                     "display_pin": encrypt_display_pin(pin, data["display_key"])}
+                     "created": time.time()}
+            self.store_display(data, guest, pin)
             assign_openers(guest, targets)
             guest.update(extra)
             data["guests"].append(guest)
@@ -324,10 +342,8 @@ class DigitalPinpad:
             if pin:
                 others = [g for g in data["guests"] if g["id"] != guest_id]
                 pin, digest = await self.hass.async_add_executor_job(allocate_pin, pin, data["salt"], others)
-                if "display_key" not in data:
-                    data["display_key"] = Fernet.generate_key().decode("ascii")
                 guest["digest"] = digest
-                guest["display_pin"] = encrypt_display_pin(pin, data["display_key"])
+                self.store_display(data, guest, pin)
             self.invalidate_guest_sessions(guest_id)
             self.append_log(data, "pin_replaced" if pin else "edited", guest["name"], guest_id=guest["id"])
             await self.write(data)

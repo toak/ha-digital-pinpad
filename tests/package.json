@@ -1,0 +1,7 @@
+{
+  "name": "digital-pinpad-panel-tests",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

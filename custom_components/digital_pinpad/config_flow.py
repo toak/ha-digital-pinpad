@@ -14,7 +14,7 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, DEFAULT_PORT, OPEN_DOMAINS, BELL_DOMAINS, MAX_VALIDITY_DAYS, PANEL_PATH
-from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, decrypt_display_pin, valid_wifi_ssid
+from .security import detect_local_network, DuplicatePinError, parse_network, eligible, InvalidPinError, valid_wifi_ssid
 from .certificates import load_pair
 from .branding import prepare_brand
 from .doorbell import phones
@@ -241,6 +241,8 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             step_id="confirm_guest", errors=errors,
             description_placeholders={
                 "guest": label(name),
+                "days": str(days), "uses": str(uses),
+                "count": str(len(selected)), "total": str(len(choices)),
                 "openers": ", ".join(label(choices[key]) for key in selected),
             },
             data_schema=vol.Schema({
@@ -320,7 +322,12 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
             guest = next((g for g in guests if g["id"] == user_input["guest"]), None)
             if guest is None:
                 return self.async_abort(reason="no_guests")
-            pin = decrypt_display_pin(guest, runtime.data.get("display_key"))
+            from .admin import admin_operation, AdminError
+            try:
+                result = await admin_operation(runtime, {"action": "reveal", "guest_id": guest["id"]}, is_admin=True)
+                pin = result["pin"]
+            except AdminError as exc:
+                return self.async_abort(reason="fresh_login" if exc.code == "fresh_login" else "pin_not_recoverable")
             if pin is None:
                 return self.async_abort(reason="pin_not_recoverable")
             return await self.async_step_view_saved_pin(pin=pin)
@@ -368,6 +375,8 @@ class GuestOptionsFlow(config_entries.OptionsFlow):
         if self.runtime is None:
             return self.async_abort(reason="not_running")
         if user_input is not None:
+            if user_input["enabled"] and self.runtime.data.get("review_hold"):
+                return self.async_abort(reason="review_required")
             await self.runtime.set_enabled(user_input["enabled"])
             return self.async_create_entry(title="", data={})
         return self.async_show_form(step_id="enable", data_schema=vol.Schema({

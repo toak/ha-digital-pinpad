@@ -16,7 +16,8 @@ const { chromium }=require("playwright");
     await page.evaluate(()=>{
       const now=Date.now()/1000;
       const component=document.querySelector("digital-pinpad-panel");
-      const data={enabled:true,url:"https://door.example.test:8787",qr:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=",max_days:30,default_opener:"lock.front",openers:[{id:"lock.front",name:"Entrance"},{id:"cover.garage",name:"Garage"}],
+      const data={security:{policy:{recoverable:true,retention:90,interval:90,recent_login:false,startup_hold:false},revision:3,
+        warnings:["No subnet restriction"],grants:[{id:"1",flags:["Never expires","Unlimited openings"]}]},enabled:true,url:"https://door.example.test:8787",qr:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=",max_days:30,default_opener:"lock.front",openers:[{id:"lock.front",name:"Entrance"},{id:"cover.garage",name:"Garage"}],
         guests:[{id:"1",name:"Family",expires:null,remaining:null,recoverable:true,openers:["lock.front"],opener_configured:true},
           {id:"2",name:"Visitors",expires:now+172800,remaining:8,recoverable:false,openers:["cover.garage"],opener_configured:true},
           {id:"3",name:"<img src=x onerror=alert(1)>",expires:now+86400,remaining:1,recoverable:true,openers:["lock.removed"],opener_configured:false}],
@@ -25,6 +26,8 @@ const { chromium }=require("playwright");
       window.panel=component;
       window.mockHass={user:{is_admin:true},locale:{language:"en"},callWS:async(msg)=>{
         calls.push(msg);
+        if(msg.action==="audit")return {events:[{time:now,action:"reviewed",guest_id:"1"}]};
+        if(msg.action==="set_policy")data.security.policy=msg.policy;
         if(msg.action==="get")return structuredClone(data);
         if(msg.action==="share")return {...data.guests.find(g=>g.id===msg.guest_id),pin:"012345"};
         if(msg.action==="reveal")return {pin:"012345"};
@@ -113,6 +116,29 @@ async function exercisePanel(){
   act("tab","qr");fit("QR");
   check(q("img.qr")&&q("[download]")&&q('[href$="/qr"]'),"QR preview");
   act("tab","settings");fit("settings");
+  const protection=q("#protection");
+  protection.closest("details").open=true;
+  fit("protection");
+  protection.querySelector("[name=recoverable]").click();
+  accept=false; protection.querySelector("button").click();
+  check(!window.calls.some(m=>m.action==="set_policy"),"cancel erase");
+  accept=true;protection.querySelector("button").click();await settle();
+  const change=window.calls.find(m=>m.action==="set_policy");
+  check(change.erase&&change.revision===3&&!change.policy.recoverable,"explicit erase");
+  act("audit");await settle();
+  check(q("#audit-results").textContent.includes("Review confirmed"),"audit");
+  let exported;
+  const oldCreate=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;
+  URL.createObjectURL=blob=>{exported=blob;return "blob:test";};
+  HTMLAnchorElement.prototype.click=()=>{};
+  act("csv");await settle();
+  URL.createObjectURL=oldCreate;HTMLAnchorElement.prototype.click=oldClick;
+  const csv=await exported.text();
+  check(csv.includes("time_utc,event,guest_id")&&csv.includes(",reviewed,1")&&!csv.includes("Family"),"minimal CSV");
+  q("[data-action=finish_review]").closest("details").open=true;
+  fit("review");
+  act("finish_review");await settle();
+  check(window.calls.some(m=>m.action==="finish_review"&&m.confirm),"confirmed review");
   act("toggle");await settle();
   check(q("[role=switch]").getAttribute("aria-checked")==="false","toggle");
   act("toggle");await settle();
@@ -138,6 +164,7 @@ async function exercisePanel(){
   accept=false;q("dialog [type=submit]").click();
   check(!window.calls.some(m=>m.action==="create"),"cancel");
   const review=confirmations[confirmations.length-1];
+  check(review.includes("All openers")&&review.includes("Unlimited openings"),"warning");
   check(review.includes("Haustüre")&&review.includes("Garage")&&!review.includes("001234"),"review");
   accept=true;q("dialog [type=submit]").click();await settle();
   const created=window.calls.find(m=>m.action==="create");

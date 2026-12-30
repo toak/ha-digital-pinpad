@@ -11,6 +11,7 @@ except ImportError:
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 
+from .assurance import recent
 from .admin import AdminError, admin_operation
 from .const import DOMAIN, PANEL_PATH, PANEL_VERSION
 
@@ -23,7 +24,12 @@ _WS_REGISTERED = f"{DOMAIN}_panel_ws_registered"
 
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/admin",
-    vol.Required("action"): vol.In(("get", "create", "reveal", "share", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name", "edit", "set_paused", "set_state_source", "clear_limits")),
+    vol.Required("action"): vol.In(("audit", "set_policy", "start_review", "finish_review", "share_visible", "get", "create", "reveal", "share", "revoke", "revoke_all", "set_enabled", "set_openers", "set_opener_name", "edit", "set_paused", "set_state_source", "clear_limits")),
+    vol.Optional("revision"): int,
+    vol.Optional("erase"): bool,
+    vol.Optional("policy"): {vol.Required("recoverable"): bool, vol.Required("recent_login"): bool,
+                             vol.Required("startup_hold"): bool, vol.Required("retention"): int,
+                             vol.Required("interval"): int},
     vol.Optional("guest_id"): str,
     vol.Optional("opener"): str,
     vol.Optional("openers"): [str],
@@ -47,7 +53,7 @@ async def ws_admin(hass, connection, msg):
     """Require admin on every request, not just panel navigation."""
     runtime = next(iter(hass.data.get(DOMAIN, {}).values()), None)
     try:
-        result = await admin_operation(runtime, msg, is_admin=connection.user.is_admin)
+        result = await admin_operation(runtime, msg, is_admin=connection.user.is_admin, fresh=recent(connection))
     except AdminError as exc:
         connection.send_error(msg["id"], exc.code, str(exc))
     except Exception:

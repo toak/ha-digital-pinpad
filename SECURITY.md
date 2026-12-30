@@ -2,7 +2,13 @@
 
 Use a maintained Home Assistant Core release. The guest listener is for private networks only. Keep the port closed to the Internet and prefer an explicit subnet and firewall rules. A shared LAN is not a trusted identity or proof of proximity. Retain independent physical entry and exit. Protect HA administrator accounts, backups, scripts, notification targets and mobile devices.
 
-## Review for 0.5.0 — 2026-12-24
+## Version 0.7.0
+
+Read the [storage and restore instructions](README.md#version-070) before upgrading. Existing installations remain in recoverable mode unless explicitly changed. Keep encrypted backups and the emergency kit in separate secure locations. A readable backup can expose recoverable credentials. Rotate them after suspected disclosure.
+
+Review unsupported or outdated Core versions before deployment. Scheduled CI runs isolated regressions and verifies the bundled QR source digest. Dependabot monitors GitHub Actions and test dependency manifests, which mirror selected Core packages at release time. These checks do not inspect an installed HA environment. Review Core advisories and upstream QR releases separately. No CI manifest is installed by HACS.
+
+## Historical review for 0.5.0 — 2026-12-24
 
 The review covered guest and administrator boundaries, PIN lifecycle and schedules, opening authorization, notification action re-use and expiry, plaintext disclosure, TLS rotation, new entity permissions, and direct dependencies. It used isolated tests with simulated HA services and local HTTPS certificates. It was not an independent penetration test, an audit of every transitive package or a test of a particular HA installation.
 
@@ -15,7 +21,7 @@ The review covered guest and administrator boundaries, PIN lifecycle and schedul
 
 ## Important residual risks
 
-- A recoverable PIN and its decryption key reside in the same private HA storage. Anyone who obtains a readable copy can recover stored PINs. Restrict backups and rotate guest codes after suspected disclosure.
+- In recoverable mode, a recoverable PIN and its decryption key reside in the same private HA storage. Anyone who obtains a readable copy can recover stored PINs. Restrict backups and rotate guest codes after suspected disclosure.
 - A PIN invitation contains a real credential. Sharing moves it outside HA. Use limited validity and revoke it if misdirected. Never post credentials or action identifiers in issues.
 - Bell approvals trust the configured Companion user, device registration and HA event context. Device unlock is requested by the client, not independently attested by HA. A notification alone cannot identify the visitor. Keep this option off unless appropriate.
 - Script contents, aliases and automations are controlled by HA. Verify that every bell script is harmless and every opener only operates the intended target. A contact or cover state can be delayed or inaccurate.

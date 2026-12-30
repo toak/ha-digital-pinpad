@@ -1,0 +1,31 @@
+name: PIN Pad checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: python -m pip install -r tests/requirements.txt
+      - run: npm install --prefix tests --ignore-scripts --no-audit --no-fund
+      - run: tests/node_modules/.bin/playwright install --with-deps chromium
+      - run: python -m unittest discover -s tests -q
+      - run: node tests/test_panel_logic.cjs && node tests/test_guest_logic.cjs && node tests/test_create_form.cjs >/dev/null
+      - run: node tests/test_panel.cjs
+      - name: Verify vendored QR generator against reviewed Nayuki 1.8.0 digest
+        run: echo "b089855caf16185c61421ea4927c1b213cf9468940d71fa8ab11ef83662dcc84  custom_components/digital_pinpad/vendor/qrcodegen.py" | sha256sum -c -

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import copy
+from . import assurance
 import time
 
 from .const import MAX_VALIDITY_DAYS
@@ -24,18 +26,30 @@ def _duplicate_error(exc: DuplicatePinError) -> AdminError:
     return AdminError("duplicate_pin", "This PIN already belongs to a saved guest." + suffix)
 
 
-async def admin_operation(runtime, message: dict, *, is_admin: bool):
+async def admin_operation(runtime, message: dict, *, is_admin: bool, fresh=False):
     """Never return credential material except an explicitly requested PIN."""
     if not is_admin:
         raise AdminError("unauthorized", "Administrator access is required.")
     if runtime is None or runtime.closed or runtime.data is None:
         raise AdminError("not_running", "Digital PIN Pad is not running. Check the integration settings.")
     action = message.get("action")
+    if action in ("start_review", "finish_review", "set_policy"):
+        try:
+            await assurance.change(runtime, message, fresh)
+        except PermissionError as exc:
+            raise AdminError("fresh_login", "Sign in again in a new HA browser session within five minutes.") from exc
+        except ValueError as exc:
+            raise AdminError("review_changed", "Refresh and check your selections before confirming.") from exc
+        return {}
+    if action == "audit":
+        async with runtime.lock:
+            return {"events": list(reversed(assurance.history(runtime.data)))}
     if action == "get":
         async with runtime.lock:
             now = time.time()
             data = runtime.data
             return {
+                "security": assurance.report(runtime),
                 "enabled": data["enabled"],
                 "url": runtime.network.origin,
                 "wifi": getattr(getattr(runtime, "entry", None), "data", {}).get("wifi_ssid", ""),
@@ -53,7 +67,7 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                      "notify_usage": g.get("notify_usage",True), "greet": g.get("greet",False),
                      "remaining": g["remaining"], "paused": g.get("paused", False), "schedule": g.get("schedule"),
                      "active": eligible(g, now) and not g.get("paused", False),
-                     "allowed_now": eligible(g, now) and within_schedule(g, now, runtime.timezone), "recoverable": bool(g.get("display_pin") and data.get("display_key")),
+                     "allowed_now": eligible(g, now) and within_schedule(g, now, runtime.timezone), "recoverable": bool(assurance.policy(data)["recoverable"] and g.get("display_pin") and data.get("display_key")),
                      "openers": list(assigned_openers(g)), "opener_configured": bool(resolve_guest_openers(g, runtime.openers))}
                     for g in data["guests"]
                 ],
@@ -62,8 +76,11 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                     for item in reversed(data["log"][-200:])
                 ],
             }
-    if action in ("reveal", "share"):
+    if action in ("reveal", "share", "share_visible"):
         async with runtime.lock:
+            settings = assurance.policy(runtime.data)
+            if action != "share_visible" and settings["recent_login"] and not fresh:
+                raise AdminError("fresh_login", "Sign in again in a new HA browser session within five minutes.")
             guest = next((g for g in runtime.data["guests"]
                           if g["id"] == message.get("guest_id")), None)
             if guest is None:
@@ -74,6 +91,13 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
                 or not resolve_guest_openers(guest, runtime.openers)
             ):
                 raise AdminError("not_found", "This guest cannot be shared.")
+            if action != "share_visible" and not settings["recoverable"]:
+                raise AdminError("not_recoverable", "This PIN cannot be displayed.")
+            data = copy.deepcopy(runtime.data)
+            assurance.record(data, action, guest["id"])
+            await runtime.write(data)
+            if action == "share_visible":
+                return {}
             pin = decrypt_display_pin(guest, runtime.data.get("display_key"))
             if pin is None:
                 raise AdminError("not_recoverable", "This PIN cannot be displayed. Create a replacement if needed.")
@@ -185,6 +209,8 @@ async def admin_operation(runtime, message: dict, *, is_admin: bool):
     if action == "set_enabled":
         if type(message.get("enabled")) is not bool:
             raise AdminError("invalid_setting", "Choose whether PIN access is enabled.")
+        if message["enabled"] and runtime.data.get("review_hold"):
+            raise AdminError("review_required", "Complete the security review before enabling access.")
         await runtime.set_enabled(message["enabled"])
         return {}
     raise AdminError("invalid_action", "Unknown operation.")

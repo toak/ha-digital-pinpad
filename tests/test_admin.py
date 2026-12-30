@@ -15,7 +15,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         key = Fernet.generate_key().decode("ascii")
         self.runtime = SimpleNamespace(
-            closed=False, lock=asyncio.Lock(), network=SimpleNamespace(origin="https://door.example.test:8787"),
+            closed=False, write=AsyncMock(), lock=asyncio.Lock(), network=SimpleNamespace(origin="https://door.example.test:8787"),
             qr_png=b"fake image", timezone="Europe/Vienna", status_entity_choices=lambda: [],
             openers=("lock.front", "cover.garage"),
             opener_choices=lambda: [{"id": "lock.front", "name": "Front door"}, {"id": "cover.garage", "name": "Garage"}],

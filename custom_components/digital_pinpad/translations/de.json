@@ -123,7 +123,7 @@
       },
       "confirm_guest": {
         "title": "Gäste-PIN bestätigen",
-        "description": "Gast · `{guest}`\n\nÖffner · `{openers}`\n\nSechsstellige PIN eingeben oder für eine zufällige PIN leer lassen.",
+        "description": "Gast · `{guest}`\n\nÖffner · `{openers}`\n\nSechsstellige PIN eingeben oder für eine zufällige PIN leer lassen.\n\n⚠ {days} Tage (0 = dauerhaft) · {uses} Öffnungen (0 = unbegrenzt) · {count} von {total} Öffnern.",
         "data": {
           "guest_access_code": "Eigener sechsstelliger PIN (optional)",
           "confirm": "PIN für diesen Gast und diese Öffner erstellen"
@@ -131,7 +131,7 @@
       },
       "show_pin": {
         "title": "PIN erstellt",
-        "description": "Gast-PIN: **{pin}**\n\nDu kannst diesen PIN später in der Administrationsoberfläche anzeigen.\n\nTo share, open [Digital PIN Pad](/digital-pinpad), reveal the PIN and choose Share."
+        "description": "Gast-PIN **{pin}**. Jetzt sicher übermitteln. Späteres Anzeigen und Teilen ist nur mit aktivierter Speicherung möglich."
       },
       "revoke_guest": {
         "title": "Aktive Gast-PINs",
@@ -205,7 +205,9 @@
     "abort": {
       "not_running": "Der lokale HTTPS-Server läuft nicht. Prüfe das HA-Protokoll.",
       "no_guests": "Keine aktiven Gast-PINs vorhanden.",
-      "pin_not_recoverable": "Dieser PIN wurde vor der Speicherung abrufbarer PINs erstellt oder kann nicht entschlüsselt werden. Erstelle bei Bedarf einen neuen PIN."
+      "pin_not_recoverable": "Diese PIN ist nicht abrufbar.",
+      "fresh_login": "Nach neuer HA-Anmeldung das Digital PIN Pad öffnen.",
+      "review_required": "Zugänge im Digital PIN Pad unter Einstellungen prüfen."
     }
   }
 }

@@ -41,7 +41,7 @@ class GuestReviewTests(unittest.IsolatedAsyncioTestCase):
             })
             self.assertEqual(review["step_id"], "confirm_guest")
             self.assertEqual(review["description_placeholders"],
-                             {"guest": "Judy", "openers": "Garage"})
+                             {"guest": "Judy", "openers": "Garage", "days": "0", "uses": "0", "count": "1", "total": "2"})
             denied = await flow.async_step_confirm_guest({
                 "guest_access_code": "001234", "confirm": False,
             })

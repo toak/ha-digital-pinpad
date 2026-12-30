@@ -5,3 +5,4 @@ __pycache__/
 *.pem
 *.key
 .storage/
+node_modules/
